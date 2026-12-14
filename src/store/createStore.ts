@@ -1,6 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { adguardApi } from '../servers/adguard/api';
 import { piholeApi } from '../servers/pihole/api';
+import changeLogReducer from './changeLogSlice';
 import { listenerMiddleware } from './listeners';
 import piholeUiReducer from './piholeSlice';
 import sessionReducer from './sessionSlice';
@@ -10,6 +11,7 @@ export function createAppStore() {
     reducer: {
       piholeUi: piholeUiReducer,
       session: sessionReducer,
+      changeLog: changeLogReducer,
       [piholeApi.reducerPath]: piholeApi.reducer,
       [adguardApi.reducerPath]: adguardApi.reducer,
     },

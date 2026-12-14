@@ -29,6 +29,7 @@ HoleWatch is a **mobile app for Pi-hole and AdGuard Home, for Android and iOS**.
 - **Pause and resume blocking:** pause DNS blocking for 5 or 15 minutes, disable it, or resume it, from the dashboard or the header.
 - **Query log:** recent DNS queries with search and filters for blocked, allowed and cached. Tap any domain to block or allow it.
 - **Allow and block rules:** add or remove rules as exact domains, domains with all their subdomains (AdGuard Home), or regular expressions. Includes input validation, regex presets and a rule tester that shows what a domain would match.
+- **Change log with undo:** every rule change and pause made from the app is listed on the Changes tab, and can be undone if nothing has changed it since.
 - **Several servers:** save as many Pi-hole and AdGuard Home servers as you like and switch between them.
 - **Private by design:** passwords are kept in the iOS Keychain or Android Keystore, and the app only talks to the servers you add. See [Privacy and security](#privacy-and-security).
 

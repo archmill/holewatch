@@ -92,6 +92,7 @@ export function toDomainRule(dto: DomainDto): DomainRule {
     kind: dto.kind,
     enabled: dto.enabled,
     comment: dto.comment ?? '',
+    groups: dto.groups,
     createdAt: dto.date_added * 1000,
   };
 }

@@ -81,6 +81,8 @@ export interface DomainRule {
   kind: RuleKind;
   enabled: boolean;
   comment: string;
+  /** Pi-hole group ids the rule applies to; absent on services without groups. */
+  groups?: number[];
   /** Epoch ms, or null when the service doesn't record it. */
   createdAt: number | null;
 }

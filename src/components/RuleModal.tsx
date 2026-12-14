@@ -74,6 +74,7 @@ export function RuleModal({ palette }: RuleModalProps) {
         type,
         kind,
         comment: comment.trim(),
+        source: 'quick-rule',
       }).unwrap();
 
       dispatch(

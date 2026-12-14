@@ -10,9 +10,10 @@ import type {
   TopClientItem,
   TopDomainItem,
 } from '../../types/models';
+import { selectActiveProfile, type StateWithUi } from '../../store/piholeSlice';
 import type { ServerArgs } from '../baseQuery';
 import { blockingTag, domainListTag, domainTag } from '../tags';
-import type { AddDomainRuleArgs, OnServer, SetBlockingArgs } from '../types';
+import type { AddDomainRuleArgs, ChangeRequest, OnServer, RuleChange, SetBlockingArgs } from '../types';
 import { adguardBaseQuery } from './baseQuery';
 import type { FilterStatusDto, QueryLogDto, StatsDto, StatusDto } from './dtos';
 import {
@@ -48,13 +49,13 @@ async function changeUserRules(
   fetchWithBQ: FetchWithBQ,
   change: (rules: string[]) => string[],
   profileId?: string
-): Promise<Result<null>> {
+): Promise<Result<{ changed: boolean }>> {
   const status = await fetchWithBQ({ url: '/filtering/status', profileId });
   if (status.error) return { error: status.error };
 
   const current = (status.data as FilterStatusDto).user_rules ?? [];
   const next = change(current);
-  if (next === current) return { data: null };
+  if (next === current) return { data: { changed: false } };
 
   const saved = await fetchWithBQ({
     url: '/filtering/set_rules',
@@ -63,7 +64,15 @@ async function changeUserRules(
     body: { rules: next },
     responseHandler: 'content-type',
   });
-  return saved.error ? { error: saved.error } : { data: null };
+  return saved.error ? { error: saved.error } : { data: { changed: true } };
+}
+
+/**
+ * The server a change is meant for, fixed when it starts: switching servers
+ * between the read and the write must not put one server's rules on another.
+ */
+function pinned(state: unknown, profileId?: string): string | undefined {
+  return profileId ?? selectActiveProfile(state as StateWithUi)?.id;
 }
 
 /**
@@ -162,17 +171,22 @@ export const adguardApi = createApi({
       },
     }),
 
-    addDomain: build.mutation<null, AddDomainRuleArgs>({
-      queryFn: ({ domain, type, kind, comment = '', profileId }, _api, _extra, fetchWithBQ) => {
+    addDomain: build.mutation<RuleChange, AddDomainRuleArgs>({
+      queryFn: async ({ domain, type, kind, comment = '', profileId }, api, _extra, fetchWithBQ) => {
         const rule = formatRule({ domain: kind === 'regex' ? domain : domain.toLowerCase(), type, kind });
-        return changeUserRules(fetchWithBQ, (rules) => addRuleLine(rules, rule, comment), profileId);
+        const result = await changeUserRules(
+          fetchWithBQ,
+          (rules) => addRuleLine(rules, rule, comment),
+          pinned(api.getState(), profileId)
+        );
+        return 'error' in result ? result : { data: { ...result.data, ruleId: rule } };
       },
       invalidatesTags: (_result, _error, { profileId }) => [domainListTag(profileId)],
     }),
 
-    deleteDomain: build.mutation<null, DomainRule & OnServer>({
-      queryFn: ({ profileId, ...rule }, _api, _extra, fetchWithBQ) =>
-        changeUserRules(fetchWithBQ, (rules) => removeRuleLine(rules, rule.id), profileId),
+    deleteDomain: build.mutation<RuleChange, DomainRule & ChangeRequest>({
+      queryFn: ({ id, profileId }, api, _extra, fetchWithBQ) =>
+        changeUserRules(fetchWithBQ, (rules) => removeRuleLine(rules, id), pinned(api.getState(), profileId)),
       invalidatesTags: (_result, _error, { profileId }) => [domainListTag(profileId)],
     }),
 

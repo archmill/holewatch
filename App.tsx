@@ -6,12 +6,15 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Provider } from 'react-redux';
 import { RuleModal } from './src/components/RuleModal';
+import { ChangesScreen } from './src/screens/ChangesScreen';
 import { ConnectionScreen } from './src/screens/ConnectionScreen';
 import { OverviewScreen } from './src/screens/OverviewScreen';
 import { QueryLogScreen } from './src/screens/QueryLogScreen';
 import { RulesScreen } from './src/screens/RulesScreen';
 import { deleteProfileSecret, getProfileSecret, setProfileSecret } from './src/services/secretStore';
 import { store, useAppDispatch, useAppSelector } from './src/store';
+import { CHANGES_STORAGE_KEY, changesLoaded } from './src/store/changeLogSlice';
+import { parseStoredChanges } from './src/utils/changeLog';
 import { getErrorMessage } from './src/api/errors';
 import { useServerQueryOptions } from './src/hooks/useServerQueryOptions';
 import { useServerHooks } from './src/servers';
@@ -38,6 +41,7 @@ const TABS: Array<{
   { key: 'overview', label: 'Overview', icon: 'pulse-outline', activeIcon: 'pulse' },
   { key: 'queries', label: 'Queries', icon: 'list-outline', activeIcon: 'list' },
   { key: 'rules', label: 'Rules', icon: 'shield-half-outline', activeIcon: 'shield-half' },
+  { key: 'changes', label: 'Changes', icon: 'time-outline', activeIcon: 'time' },
   { key: 'connection', label: 'Connect', icon: 'settings-outline', activeIcon: 'settings' },
 ];
 
@@ -66,8 +70,10 @@ function HoleWatchShell() {
       AsyncStorage.getItem(PROFILES_STORAGE_KEY).catch(() => null),
       AsyncStorage.getItem(LEGACY_PROFILE_STORAGE_KEY).catch(() => null),
       AsyncStorage.getItem(THEME_STORAGE_KEY).catch(() => null),
-    ]).then(async ([rawProfiles, rawLegacy, rawTheme]) => {
+      AsyncStorage.getItem(CHANGES_STORAGE_KEY).catch(() => null),
+    ]).then(async ([rawProfiles, rawLegacy, rawTheme, rawChanges]) => {
       if (!mounted) return;
+      dispatch(changesLoaded(parseStoredChanges(rawChanges)));
       hadLegacyProfile.current = rawLegacy !== null;
       let saved: SavedProfile[] | undefined;
       let activeId: string | undefined;
@@ -159,6 +165,18 @@ function HoleWatchShell() {
     });
   }, [hydrated, profiles, activeProfileId]);
 
+  const changes = useAppSelector((state) => state.changeLog.entries);
+  const changesReady = useAppSelector((state) => state.changeLog.loaded);
+  const changesQueue = useRef<Promise<void>>(Promise.resolve());
+  useEffect(() => {
+    if (!changesReady) return;
+    changesQueue.current = changesQueue.current
+      .then(() => AsyncStorage.setItem(CHANGES_STORAGE_KEY, JSON.stringify(changes)))
+      .catch(() => {
+        // ignore storage failures
+      });
+  }, [changes, changesReady]);
+
   useEffect(() => {
     if (!actionBanner) return;
     const timer = setTimeout(() => dispatch(setActionBanner(null)), 3600);
@@ -176,6 +194,7 @@ function HoleWatchShell() {
       await setBlocking({
         enabled: !isBlockingEnabled,
         timerSeconds: null,
+        source: 'top-bar',
       }).unwrap();
       dispatch(setActionBanner(!isBlockingEnabled ? 'DNS blocking enabled' : 'DNS blocking paused'));
     } catch (err) {
@@ -237,6 +256,8 @@ function HoleWatchShell() {
           </View>
         ) : activeTab === 'connection' ? (
           <ConnectionScreen palette={palette} />
+        ) : activeTab === 'changes' ? (
+          <ChangesScreen palette={palette} />
         ) : !profile ? (
           <View style={styles.centerBox}>
             <Ionicons name="server-outline" size={34} color={palette.textSubtle} />

@@ -2,12 +2,14 @@ import { createListenerMiddleware } from '@reduxjs/toolkit';
 import { adguardApi } from '../servers/adguard/api';
 import { piholeApi } from '../servers/pihole/api';
 import { logoutPiholeSession } from '../servers/pihole/logout';
+import { recordChanges } from './changeListener';
 import { deleteProfile, saveProfile, selectActiveProfile } from './piholeSlice';
 import { sessionCleared } from './sessionSlice';
 import type { SavedProfile } from '../types/models';
 import type { RootState } from './index';
 
 export const listenerMiddleware = createListenerMiddleware();
+recordChanges(listenerMiddleware);
 
 function sameServer(a: SavedProfile | null, b: SavedProfile | null): boolean {
   return (

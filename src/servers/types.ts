@@ -10,6 +10,7 @@ import type {
   TopClientItem,
   TopDomainItem,
 } from '../types/models';
+import type { ChangeSource } from '../utils/changeLog';
 
 /**
  * What every supported server must provide. Each server (src/servers/pihole,
@@ -25,13 +26,27 @@ export interface OnServer {
   profileId?: string;
 }
 
-export type SetBlockingArgs = { enabled: boolean; timerSeconds: number | null } & OnServer;
+/** A request that changes a server. `source` says where it came from, for the change log. */
+export interface ChangeRequest extends OnServer {
+  source?: ChangeSource;
+}
 
-export interface AddDomainRuleArgs extends OnServer {
+/**
+ * What adding or deleting a rule returns. `changed` is false when the server's
+ * rules were left as they were; null means the service only reports failures.
+ */
+export type RuleChange = { changed: boolean; ruleId?: string } | null;
+
+export type SetBlockingArgs = { enabled: boolean; timerSeconds: number | null } & ChangeRequest;
+
+export interface AddDomainRuleArgs extends ChangeRequest {
   domain: string;
   type: RuleType;
   kind: RuleKind;
   comment?: string;
+  /** Pi-hole only: add the rule switched off, or to other groups than the default one. */
+  enabled?: boolean;
+  groups?: number[];
 }
 
 export interface QueryOptions {
@@ -67,7 +82,7 @@ export interface ServerHooks {
   useSetBlockingMutation: MutationHook<SetBlockingArgs, BlockingState>;
   useGetDomainsQuery: QueryHook<void, DomainRule[]>;
   useAddDomainMutation: MutationHook<AddDomainRuleArgs, unknown>;
-  useDeleteDomainMutation: MutationHook<DomainRule & OnServer, unknown>;
+  useDeleteDomainMutation: MutationHook<DomainRule & ChangeRequest, unknown>;
   useTestConnectionMutation: MutationHook<ConnectionProfile, SummaryStats>;
 }
 

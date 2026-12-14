@@ -7,13 +7,13 @@ import { serverEndpoints } from './endpoints';
 import { piholeApi } from './pihole/api';
 import { logoutPiholeSession } from './pihole/logout';
 import { blockingTag, domainListTag } from './tags';
-import type { AddDomainRuleArgs, SetBlockingArgs } from './types';
+import type { AddDomainRuleArgs, ChangeRequest, SetBlockingArgs } from './types';
 
 /** What can be done on a saved server from outside the screens. Each call rejects if it fails. */
 export interface ServerClient {
   getDomains(): Promise<DomainRule[]>;
   addDomain(rule: Omit<AddDomainRuleArgs, 'profileId'>): Promise<void>;
-  deleteDomain(rule: DomainRule): Promise<void>;
+  deleteDomain(rule: DomainRule & Pick<ChangeRequest, 'source'>): Promise<void>;
   getBlocking(): Promise<BlockingState>;
   setBlocking(change: Omit<SetBlockingArgs, 'profileId'>): Promise<BlockingState>;
 }
