@@ -39,7 +39,7 @@
     "test": "node --import tsx --test \"src/**/*.test.ts\" \"scripts/**/*.test.mjs\"",
     "demo": "node scripts/demo-server.mjs",
     "verify:api": "node scripts/verify-api.mjs",
-    "test:e2e": "node --import tsx --test --test-timeout=300000 \"e2e/**/*.test.ts\""
+    "test:e2e": "node --import tsx --test --test-timeout=600000 \"e2e/**/*.test.ts\""
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",

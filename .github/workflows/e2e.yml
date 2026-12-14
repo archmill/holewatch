@@ -8,6 +8,7 @@ on:
       - 'src/servers/**'
       - 'src/store/**'
       - 'scripts/verify-api/**'
+      - 'scripts/verify-api.mjs'
       - 'package-lock.json'
       - '.github/workflows/e2e.yml'
   # Branches in this repository are covered by the push above; this is for forks.

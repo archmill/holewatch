@@ -109,7 +109,12 @@ The tests cover the pure logic: rule validation and matching, AdGuard Home's rul
 
 `npm run test:e2e` runs the app's request code against real AdGuard Home and Pi-hole containers, using [Testcontainers](https://node.testcontainers.org/). It needs Docker. It's meant for CI (`.github/workflows/e2e.yml`); Podman isn't supported.
 
-Each server gets its own private network with two "devices" and a stand-in upstream resolver (`e2e/harness.ts`). Image versions are pinned in `e2e/app.test.ts`: to try a new release, change the tag.
+Each server gets its own private network with two "devices" and a stand-in upstream resolver (`e2e/harness.ts`). Two kinds of test:
+
+- `app.test.ts`: the app's own request code against each server.
+- `behaviour-*.test.ts`: how the servers themselves behave where HoleWatch relies on it, as found in [Phase 0](API-VERIFICATION.md). A release that changes something fails here.
+
+Image versions are pinned in `e2e/harness.ts`: to try a new release, change the tag.
 
 ## Checking server APIs
 
