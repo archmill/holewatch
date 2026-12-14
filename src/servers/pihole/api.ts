@@ -10,7 +10,7 @@ import type {
   TopDomainItem,
 } from '../../types/models';
 import { blockingTag, domainListTag, domainTag } from '../tags';
-import type { AddDomainRuleArgs, OnServer, SetBlockingArgs } from '../types';
+import type { AddDomainRuleArgs, ChangeRequest, OnServer, RuleChange, SetBlockingArgs } from '../types';
 import { piholeBaseQuery } from './baseQuery';
 import type { BlockingDto, DomainsDto, HistoryDto, QueriesDto, SummaryDto, TopClientsDto, TopDomainsDto } from './dtos';
 import {
@@ -110,18 +110,18 @@ export const piholeApi = createApi({
       },
     }),
 
-    addDomain: build.mutation<null, AddDomainRuleArgs>({
-      query: ({ domain, type, kind, comment = '', profileId }) => ({
+    addDomain: build.mutation<RuleChange, AddDomainRuleArgs>({
+      query: ({ domain, type, kind, comment = '', enabled = true, groups, profileId }) => ({
         profileId,
         url: `/domains/${type}/${kind}`,
         method: 'POST',
-        body: { domain, comment, enabled: true },
+        body: { domain, comment, enabled, ...(groups && { groups }) },
       }),
       transformResponse: () => null,
       invalidatesTags: (_result, _error, { profileId }) => [domainListTag(profileId)],
     }),
 
-    deleteDomain: build.mutation<null, DomainRule & OnServer>({
+    deleteDomain: build.mutation<RuleChange, DomainRule & ChangeRequest>({
       query: ({ domain, type, kind, profileId }) => ({
         profileId,
         url: `/domains/${type}/${kind}/${encodeURIComponent(domain)}`,

@@ -453,7 +453,7 @@ function createPihole(traffic) {
           kind,
           comment: body.comment || null,
           groups: body.groups ?? [0],
-          enabled: true,
+          enabled: body.enabled ?? true,
           date_added: Math.floor(Date.now() / 1000),
         };
         domains.push(added);

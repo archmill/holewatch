@@ -89,6 +89,7 @@ export function RulesScreen({ palette }: RulesScreenProps) {
         type,
         kind,
         comment: commentInput.trim(),
+        source: 'rules',
       }).unwrap();
       dispatch(
         setActionBanner(
@@ -107,7 +108,7 @@ export function RulesScreen({ palette }: RulesScreenProps) {
 
   const handleDelete = async (rule: DomainRule) => {
     try {
-      await deleteRule(rule).unwrap();
+      await deleteRule({ ...rule, source: 'rules' }).unwrap();
       dispatch(setActionBanner(`Removed rule: ${rule.domain}`));
     } catch (err) {
       dispatch(setActionBanner(getErrorMessage(err, 'Could not delete rule.')));

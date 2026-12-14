@@ -78,7 +78,7 @@ export function OverviewScreen({ palette }: OverviewScreenProps) {
 
   const handleBlockingAction = async (enabled: boolean, timerSeconds: number | null = null) => {
     try {
-      await setBlocking({ enabled, timerSeconds }).unwrap();
+      await setBlocking({ enabled, timerSeconds, source: 'overview' }).unwrap();
       if (enabled) {
         dispatch(setActionBanner('DNS blocking resumed'));
       } else if (timerSeconds) {

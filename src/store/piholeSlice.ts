@@ -1,7 +1,7 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { SavedProfile } from '../types/models';
 
-export type MobileTab = 'overview' | 'queries' | 'rules' | 'connection';
+export type MobileTab = 'overview' | 'queries' | 'rules' | 'changes' | 'connection';
 
 /** Legacy single-profile key (v1). Read once for migration. */
 export const LEGACY_PROFILE_STORAGE_KEY = 'holewatch_mobile_profile_v1';

@@ -12,6 +12,7 @@ src/
     index.ts             The hooks lookup table and useServerHooks
     endpoints.ts         The endpoints lookup table, for code outside React
     onServer.ts          Changes a saved server that may not be the active one
+    undo.ts              Undoes a logged change
     types.ts             The hooks every server must provide
     info.ts              Per-service facts for the UI (name, login fields, rule kinds)
     baseQuery.ts         Request helpers shared by the servers' base queries
@@ -20,10 +21,12 @@ src/
   store/
     index.ts             The app's store, refetch on app focus
     createStore.ts       Store setup, shared with tests
+    changeLogSlice.ts    The change log
+    changeListener.ts    Writes an entry for every change made on a server
     piholeSlice.ts       UI state and saved server profiles
     sessionSlice.ts      Login sessions, e.g. Pi-hole's (in memory)
     listeners.ts         Clears the API caches when the active server changes
-  screens/               Overview, Queries, Rules and Connect tabs
+  screens/               Overview, Queries, Rules, Changes and Connect tabs
   components/            Shared UI (traffic chart, rule sheet, loading and error state)
   hooks/                 Shared query options and pull-to-refresh
   services/              Password storage (Keychain / Keystore) and the phone's network settings
@@ -47,6 +50,14 @@ TypeScript checks that every server provides every shared endpoint and hook. The
 Requests go to the active server unless they name a saved one with `profileId`. Outside the screens, use `onServer(store, profileId, (server) => ...)`: it never switches the active server, keeps that server's cache and session as they are, and logs out of the other one when done. Cache tags carry the `profileId` (`src/servers/tags.ts`).
 
 When the active server changes, `src/store/listeners.ts` resets every API cache so no screen shows another server's data.
+
+## Change log and undo
+
+`src/store/changeListener.ts` watches the three requests that change a server (add rule, delete rule, pause or resume blocking) and records each one the server accepted: server, time, where in the app it came from (`source`), and what changed. The Changes tab lists them. The log stays on the phone, holds no passwords, and keeps the last 500 entries or 90 days (`src/utils/changeLog.ts`).
+
+Undo (`src/servers/undo.ts`) reads the server first. It refuses if the rule or the blocking state changed since, and it never removes a rule the app didn't add. A change made outside HoleWatch isn't logged.
+
+A new endpoint that changes a server has to be added to the listener.
 
 ## Saved servers and passwords
 
