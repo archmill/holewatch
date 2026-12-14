@@ -105,6 +105,12 @@ Pull requests are also checked by GitHub Actions (`.github/workflows/ci.yml`), w
 
 The tests cover the pure logic: rule validation and matching, AdGuard Home's rule-line parsing, and the cleaner that anonymises API captures. To test against a real server, run the app and use the Connect tab.
 
+## End-to-end tests
+
+`npm run test:e2e` runs the app's request code against real AdGuard Home and Pi-hole containers, using [Testcontainers](https://node.testcontainers.org/). It needs Docker. It's meant for CI (`.github/workflows/e2e.yml`); Podman isn't supported.
+
+Each server gets its own private network with two "devices" and a stand-in upstream resolver (`e2e/harness.ts`). Image versions are pinned in `e2e/app.test.ts`: to try a new release, change the tag.
+
 ## Checking server APIs
 
 `npm run verify:api` calls the endpoints the app uses and confirms the fields it relies on are there. With no settings it checks the demo server.

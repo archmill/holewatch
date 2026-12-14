@@ -1,0 +1,54 @@
+name: End-to-end
+
+# The app against real AdGuard Home and Pi-hole containers.
+on:
+  push:
+    paths:
+      - 'e2e/**'
+      - 'src/servers/**'
+      - 'src/store/**'
+      - 'scripts/verify-api/**'
+      - 'package-lock.json'
+      - '.github/workflows/e2e.yml'
+  # Branches in this repository are covered by the push above; this is for forks.
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: End-to-end tests
+        shell: bash # fails the step when the tests fail, despite the pipe
+        run: npm run test:e2e 2>&1 | tee "$RUNNER_TEMP/e2e.log"
+
+      # Notices and errors show on the run's summary page without opening the log.
+      - name: Summarize
+        if: always()
+        run: |
+          log="$RUNNER_TEMP/e2e.log"
+          [ -f "$log" ] || exit 0
+          grep -o 'fact: .*' "$log" | while read -r line; do echo "::notice title=e2e::${line#fact: }"; done
+          grep -o 'problem: .*' "$log" | while read -r line; do echo "::error title=e2e::${line#problem: }"; done
+          if [ "${{ job.status }}" != success ]; then
+            # Annotations are cut at about 4 KB, so send the list of failures in pieces.
+            sed -n '/failing tests:/,$p' "$log" | grep -vE '^\s*at ' | sed 's/%/%25/g' | split -l 45 - "$RUNNER_TEMP/part-"
+            for part in $(ls "$RUNNER_TEMP"/part-* | head -n 6); do
+              echo "::error title=e2e failures::$(awk '{ printf "%s%%0A", $0 }' "$part")"
+            done
+          fi
