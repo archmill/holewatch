@@ -19,7 +19,7 @@ function record(name, type, data) {
  * address and everything else with no records, so test lookups never leave the machine.
  * A name listed in `cnames` is answered as an alias for another name.
  */
-export async function startFakeUpstream({ cnames = {} } = {}) {
+export async function startFakeUpstream({ cnames = {}, host = '127.0.0.1', port = 0 } = {}) {
   const socket = createSocket('udp4');
   socket.on('message', (query, sender) => {
     // The question ends after its name (a zero byte), type and class.
@@ -46,7 +46,7 @@ export async function startFakeUpstream({ cnames = {} } = {}) {
     header.writeUInt16BE(answers.length, 6);
     socket.send(Buffer.concat([header, question, ...answers]), sender.port, sender.address);
   });
-  await new Promise((resolve) => socket.bind(0, '127.0.0.1', resolve));
+  await new Promise((resolve) => socket.bind(port, host, resolve));
   return { port: socket.address().port, close: () => socket.close() };
 }
 

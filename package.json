@@ -38,7 +38,8 @@
     "build:apk": "node scripts/build-apk.mjs",
     "test": "node --import tsx --test \"src/**/*.test.ts\" \"scripts/**/*.test.mjs\"",
     "demo": "node scripts/demo-server.mjs",
-    "verify:api": "node scripts/verify-api.mjs"
+    "verify:api": "node scripts/verify-api.mjs",
+    "test:e2e": "node --import tsx --test --test-timeout=300000 \"e2e/**/*.test.ts\""
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
@@ -61,6 +62,7 @@
     "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^24.19.4",
     "@types/react": "~19.3.0",
+    "testcontainers": "^12.2.3",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3"
   },
