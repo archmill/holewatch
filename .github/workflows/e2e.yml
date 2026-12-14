@@ -44,7 +44,11 @@ jobs:
           log="$RUNNER_TEMP/e2e.log"
           [ -f "$log" ] || exit 0
           grep -o 'fact: .*' "$log" | while read -r line; do echo "::notice title=e2e::${line#fact: }"; done
+          grep -o 'problem: .*' "$log" | while read -r line; do echo "::error title=e2e::${line#problem: }"; done
           if [ "${{ job.status }}" != success ]; then
-            body=$(grep -vE '^\s*at ' "$log" | tail -n 120 | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }')
-            echo "::error title=e2e output::$body"
+            # Annotations are cut at about 4 KB, so send the list of failures in pieces.
+            sed -n '/failing tests:/,$p' "$log" | grep -vE '^\s*at ' | sed 's/%/%25/g' | split -l 45 - "$RUNNER_TEMP/part-"
+            for part in $(ls "$RUNNER_TEMP"/part-* | head -n 6); do
+              echo "::error title=e2e failures::$(awk '{ printf "%s%%0A", $0 }' "$part")"
+            done
           fi

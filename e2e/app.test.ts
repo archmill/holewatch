@@ -29,6 +29,13 @@ const SERVERS = [
   { image: 'pihole/pihole:2026.11.0', start: startPihole },
 ];
 
+/** An error with its causes, on one line. */
+function explain(error: unknown): string {
+  const parts: string[] = [];
+  for (let e = error; e; e = (e as Error).cause) parts.push((e as Error).message ?? String(e));
+  return parts.join(' <- ').replace(/\r?\n/g, ' | ');
+}
+
 /** Printed with a prefix the CI workflow turns into a notice. */
 const fact = (text: string) => console.log(`fact: ${text}`);
 
@@ -39,7 +46,13 @@ for (const { image, start } of SERVERS) {
     const id = 'under-test';
 
     before(async () => {
-      server = await start(image);
+      try {
+        server = await start(image);
+      } catch (error) {
+        // The test report only says the tests were cancelled; say why.
+        console.log(`problem: ${image} did not start: ${explain(error).slice(0, 3500)}`);
+        throw error;
+      }
       store.dispatch(saveProfile({ ...server.profile, id }));
     });
     after(async () => {
@@ -98,7 +111,9 @@ for (const { image, start } of SERVERS) {
     test('undoing a delete puts the rule back, with its note', async () => {
       assert.deepEqual(await undoChange(store, logged()[0].id), { done: true });
       await resolves(BLOCKED, UPSTREAM_ANSWER);
-      const rule = (await onServer(store, id, (s) => s.getDomains())).find((r) => r.domain === BLOCKED);
+      const rule = (await onServer(store, id, (s) => s.getDomains())).find(
+        (r) => r.domain === BLOCKED && r.type === 'allow'
+      );
       assert.equal(rule?.comment, 'e2e');
       await onServer(store, id, (s) => s.deleteDomain(rule!));
       await resolves(BLOCKED, BLOCKED_ANSWER);

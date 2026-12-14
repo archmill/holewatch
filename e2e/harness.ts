@@ -210,6 +210,14 @@ export async function startAdGuard(image: string): Promise<ServerUnderTest> {
 export async function startPihole(image: string): Promise<ServerUnderTest> {
   const bench = await startBench();
   const log = logKeeper();
+  try {
+    return await setUpPihole(image, bench, log);
+  } catch (error) {
+    throw new Error(`Pi-hole setup failed. Server log: ${log.recent()}`, { cause: error });
+  }
+}
+
+async function setUpPihole(image: string, bench: Bench, log: ReturnType<typeof logKeeper>): Promise<ServerUnderTest> {
   const server = await new GenericContainer(image)
     .withNetwork(bench.network)
     .withExposedPorts(80)
