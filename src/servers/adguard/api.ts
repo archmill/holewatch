@@ -11,7 +11,8 @@ import type {
   TopDomainItem,
 } from '../../types/models';
 import type { ServerArgs } from '../baseQuery';
-import type { AddDomainRuleArgs } from '../types';
+import { blockingTag, domainListTag, domainTag } from '../tags';
+import type { AddDomainRuleArgs, OnServer, SetBlockingArgs } from '../types';
 import { adguardBaseQuery } from './baseQuery';
 import type { FilterStatusDto, QueryLogDto, StatsDto, StatusDto } from './dtos';
 import {
@@ -45,9 +46,10 @@ async function fetchSummary(fetchWithBQ: FetchWithBQ, target?: ConnectionProfile
  */
 async function changeUserRules(
   fetchWithBQ: FetchWithBQ,
-  change: (rules: string[]) => string[]
+  change: (rules: string[]) => string[],
+  profileId?: string
 ): Promise<Result<null>> {
-  const status = await fetchWithBQ('/filtering/status');
+  const status = await fetchWithBQ({ url: '/filtering/status', profileId });
   if (status.error) return { error: status.error };
 
   const current = (status.data as FilterStatusDto).user_rules ?? [];
@@ -56,6 +58,7 @@ async function changeUserRules(
 
   const saved = await fetchWithBQ({
     url: '/filtering/set_rules',
+    profileId,
     method: 'POST',
     body: { rules: next },
     responseHandler: 'content-type',
@@ -111,16 +114,17 @@ export const adguardApi = createApi({
     }),
 
     /** AdGuard Home calls this "protection". */
-    getBlocking: build.query<BlockingState, void>({
-      query: () => '/status',
+    getBlocking: build.query<BlockingState, OnServer | void>({
+      query: (arg) => ({ url: '/status', profileId: arg?.profileId }),
       transformResponse: (dto: StatusDto) => toBlockingState(dto),
-      providesTags: ['Blocking'],
+      providesTags: (_result, _error, arg) => [blockingTag(arg?.profileId)],
     }),
 
     /** Pauses or resumes protection; `timerSeconds` resumes it after that long. */
-    setBlocking: build.mutation<BlockingState, { enabled: boolean; timerSeconds: number | null }>({
-      query: ({ enabled, timerSeconds }) => ({
+    setBlocking: build.mutation<BlockingState, SetBlockingArgs>({
+      query: ({ enabled, timerSeconds, profileId }) => ({
         url: '/protection',
+        profileId,
         method: 'POST',
         // The duration is in milliseconds.
         body: enabled || !timerSeconds ? { enabled } : { enabled, duration: timerSeconds * 1000 },
@@ -131,10 +135,11 @@ export const adguardApi = createApi({
         enabled,
         timerSeconds: enabled ? null : timerSeconds,
       }),
-      invalidatesTags: ['Blocking'],
+      invalidatesTags: (_result, _error, { profileId }) => [blockingTag(profileId)],
       async onQueryStarted(request, { dispatch, queryFulfilled }) {
+        const key = request.profileId === undefined ? undefined : { profileId: request.profileId };
         const patch = dispatch(
-          adguardApi.util.updateQueryData('getBlocking', undefined, () => ({
+          adguardApi.util.updateQueryData('getBlocking', key, () => ({
             enabled: request.enabled,
             timerSeconds: request.enabled ? null : request.timerSeconds,
           }))
@@ -148,27 +153,27 @@ export const adguardApi = createApi({
     }),
 
     /** The custom filtering rules the app can represent (see `rules.ts`). */
-    getDomains: build.query<DomainRule[], void>({
-      query: () => '/filtering/status',
+    getDomains: build.query<DomainRule[], OnServer | void>({
+      query: (arg) => ({ url: '/filtering/status', profileId: arg?.profileId }),
       transformResponse: (dto: FilterStatusDto) => parseRuleList(dto.user_rules ?? []),
-      providesTags: (rules = []) => [
-        { type: 'Domain' as const, id: 'LIST' },
-        ...rules.map((rule) => ({ type: 'Domain' as const, id: rule.id })),
-      ],
+      providesTags: (rules = [], _error, arg) => {
+        const profileId = arg?.profileId;
+        return [domainListTag(profileId), ...rules.map((rule) => domainTag(rule.id, profileId))];
+      },
     }),
 
     addDomain: build.mutation<null, AddDomainRuleArgs>({
-      queryFn: ({ domain, type, kind, comment = '' }, _api, _extra, fetchWithBQ) => {
+      queryFn: ({ domain, type, kind, comment = '', profileId }, _api, _extra, fetchWithBQ) => {
         const rule = formatRule({ domain: kind === 'regex' ? domain : domain.toLowerCase(), type, kind });
-        return changeUserRules(fetchWithBQ, (rules) => addRuleLine(rules, rule, comment));
+        return changeUserRules(fetchWithBQ, (rules) => addRuleLine(rules, rule, comment), profileId);
       },
-      invalidatesTags: [{ type: 'Domain', id: 'LIST' }],
+      invalidatesTags: (_result, _error, { profileId }) => [domainListTag(profileId)],
     }),
 
-    deleteDomain: build.mutation<null, DomainRule>({
-      queryFn: (rule, _api, _extra, fetchWithBQ) =>
-        changeUserRules(fetchWithBQ, (rules) => removeRuleLine(rules, rule.id)),
-      invalidatesTags: [{ type: 'Domain', id: 'LIST' }],
+    deleteDomain: build.mutation<null, DomainRule & OnServer>({
+      queryFn: ({ profileId, ...rule }, _api, _extra, fetchWithBQ) =>
+        changeUserRules(fetchWithBQ, (rules) => removeRuleLine(rules, rule.id), profileId),
+      invalidatesTags: (_result, _error, { profileId }) => [domainListTag(profileId)],
     }),
 
     /**

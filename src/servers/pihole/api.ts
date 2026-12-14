@@ -9,7 +9,8 @@ import type {
   TopClientItem,
   TopDomainItem,
 } from '../../types/models';
-import type { AddDomainRuleArgs } from '../types';
+import { blockingTag, domainListTag, domainTag } from '../tags';
+import type { AddDomainRuleArgs, OnServer, SetBlockingArgs } from '../types';
 import { piholeBaseQuery } from './baseQuery';
 import type { BlockingDto, DomainsDto, HistoryDto, QueriesDto, SummaryDto, TopClientsDto, TopDomainsDto } from './dtos';
 import {
@@ -66,31 +67,33 @@ export const piholeApi = createApi({
       providesTags: ['Queries'],
     }),
 
-    getBlocking: build.query<BlockingState, void>({
-      query: () => '/dns/blocking',
+    getBlocking: build.query<BlockingState, OnServer | void>({
+      query: (arg) => ({ url: '/dns/blocking', profileId: arg?.profileId }),
       transformResponse: (dto: BlockingDto) => toBlockingState(dto),
-      providesTags: ['Blocking'],
+      providesTags: (_result, _error, arg) => [blockingTag(arg?.profileId)],
     }),
 
     /** Enables or disables blocking; `timerSeconds` reverts it after that long. */
-    setBlocking: build.mutation<BlockingState, { enabled: boolean; timerSeconds: number | null }>({
-      query: ({ enabled, timerSeconds }) => ({
+    setBlocking: build.mutation<BlockingState, SetBlockingArgs>({
+      query: ({ enabled, timerSeconds, profileId }) => ({
         url: '/dns/blocking',
+        profileId,
         method: 'POST',
         body: { blocking: enabled, timer: timerSeconds },
       }),
       transformResponse: (dto: BlockingDto) => toBlockingState(dto),
       // Optimistic update, then replace with the server's answer (no refetch needed).
       async onQueryStarted(request, { dispatch, queryFulfilled }) {
+        const key = request.profileId === undefined ? undefined : { profileId: request.profileId };
         const patch = dispatch(
-          piholeApi.util.updateQueryData('getBlocking', undefined, () => ({
+          piholeApi.util.updateQueryData('getBlocking', key, () => ({
             enabled: request.enabled,
             timerSeconds: request.timerSeconds,
           }))
         );
         try {
           const { data } = await queryFulfilled;
-          dispatch(piholeApi.util.upsertQueryData('getBlocking', undefined, data));
+          dispatch(piholeApi.util.upsertQueryData('getBlocking', key, data));
         } catch {
           patch.undo();
         }
@@ -98,32 +101,34 @@ export const piholeApi = createApi({
     }),
 
     /** All allow/deny rules (exact and regex) configured on the server. */
-    getDomains: build.query<DomainRule[], void>({
-      query: () => '/domains',
+    getDomains: build.query<DomainRule[], OnServer | void>({
+      query: (arg) => ({ url: '/domains', profileId: arg?.profileId }),
       transformResponse: (dto: DomainsDto) => dto.domains.map(toDomainRule),
-      providesTags: (rules = []) => [
-        { type: 'Domain' as const, id: 'LIST' },
-        ...rules.map((rule) => ({ type: 'Domain' as const, id: rule.id })),
-      ],
+      providesTags: (rules = [], _error, arg) => {
+        const profileId = arg?.profileId;
+        return [domainListTag(profileId), ...rules.map((rule) => domainTag(rule.id, profileId))];
+      },
     }),
 
     addDomain: build.mutation<null, AddDomainRuleArgs>({
-      query: ({ domain, type, kind, comment = '' }) => ({
+      query: ({ domain, type, kind, comment = '', profileId }) => ({
+        profileId,
         url: `/domains/${type}/${kind}`,
         method: 'POST',
         body: { domain, comment, enabled: true },
       }),
       transformResponse: () => null,
-      invalidatesTags: [{ type: 'Domain', id: 'LIST' }],
+      invalidatesTags: (_result, _error, { profileId }) => [domainListTag(profileId)],
     }),
 
-    deleteDomain: build.mutation<null, DomainRule>({
-      query: ({ domain, type, kind }) => ({
+    deleteDomain: build.mutation<null, DomainRule & OnServer>({
+      query: ({ domain, type, kind, profileId }) => ({
+        profileId,
         url: `/domains/${type}/${kind}/${encodeURIComponent(domain)}`,
         method: 'DELETE',
       }),
       transformResponse: () => null,
-      invalidatesTags: [{ type: 'Domain', id: 'LIST' }],
+      invalidatesTags: (_result, _error, { profileId }) => [domainListTag(profileId)],
     }),
 
     /**
