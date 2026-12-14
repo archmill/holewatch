@@ -29,11 +29,12 @@ const SERVERS = [
   { image: 'pihole/pihole:2026.11.0', start: startPihole },
 ];
 
-/** An error with its causes, on one line. */
+/** An error and its causes on one line, root cause first. */
 function explain(error: unknown): string {
   const parts: string[] = [];
-  for (let e = error; e; e = (e as Error).cause) parts.push((e as Error).message ?? String(e));
-  return parts.join(' <- ').replace(/\r?\n/g, ' | ');
+  for (let e = error; e; e = (e as Error).cause) parts.unshift((e as Error).message ?? String(e));
+  // Server logs hold colour codes and carriage returns, which would cut the line.
+  return parts.join(' <= ').replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').replace(/[\r\n]+/g, ' | ');
 }
 
 /** Printed with a prefix the CI workflow turns into a notice. */
