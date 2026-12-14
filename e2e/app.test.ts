@@ -12,30 +12,23 @@ import { undoChange } from '../src/servers/undo';
 import { createAppStore } from '../src/store/createStore';
 import { saveProfile } from '../src/store/piholeSlice';
 import {
+  ADGUARD_IMAGES,
   ALLOWED,
   BLOCKED,
   BLOCKED_ANSWER,
   eventually,
+  PIHOLE_IMAGE,
   startAdGuard,
+  started,
   startPihole,
   UPSTREAM_ANSWER,
   type ServerUnderTest,
 } from './harness';
 
-// Pinned on purpose: a new release is tried by changing the tag here.
 const SERVERS = [
-  { image: 'adguard/adguardhome:v1.0.2', start: startAdGuard },
-  { image: 'adguard/adguardhome:v0.107.80', start: startAdGuard },
-  { image: 'pihole/pihole:2026.11.0', start: startPihole },
+  ...ADGUARD_IMAGES.map((image) => ({ image, start: startAdGuard })),
+  { image: PIHOLE_IMAGE, start: startPihole },
 ];
-
-/** An error and its causes on one line, root cause first. */
-function explain(error: unknown): string {
-  const parts: string[] = [];
-  for (let e = error; e; e = (e as Error).cause) parts.unshift((e as Error).message ?? String(e));
-  // Server logs hold colour codes and carriage returns, which would cut the line.
-  return parts.join(' <= ').replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').replace(/[\r\n]+/g, ' | ');
-}
 
 /** Printed with a prefix the CI workflow turns into a notice. */
 const fact = (text: string) => console.log(`fact: ${text}`);
@@ -47,13 +40,7 @@ for (const { image, start } of SERVERS) {
     const id = 'under-test';
 
     before(async () => {
-      try {
-        server = await start(image);
-      } catch (error) {
-        // The test report only says the tests were cancelled; say why.
-        console.log(`problem: ${image} did not start: ${explain(error).slice(0, 3500)}`);
-        throw error;
-      }
+      server = await started(image, () => start(image));
       store.dispatch(saveProfile({ ...server.profile, id }));
     });
     after(async () => {

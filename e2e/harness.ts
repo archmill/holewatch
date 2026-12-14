@@ -13,8 +13,11 @@ export const ALLOWED = 'allowed.holewatch.example';
 /** What the stand-in upstream answers for every name. */
 export const UPSTREAM_ANSWER = '192.0.2.53';
 export const BLOCKED_ANSWER = '0.0.0.0';
+export const PASSWORD = 'holewatch-e2e'; // for the throwaway containers only
 
-const PASSWORD = 'holewatch-e2e'; // for the throwaway containers only
+// Pinned on purpose: a new release is tried by changing the tag here.
+export const ADGUARD_IMAGES = ['adguard/adguardhome:v1.0.2', 'adguard/adguardhome:v0.107.80'];
+export const PIHOLE_IMAGE = 'pihole/pihole:2026.11.0';
 const NODE_IMAGE = 'node:24-alpine';
 
 export interface Device {
@@ -22,6 +25,10 @@ export interface Device {
   ip: string;
   /** The addresses a name resolves to, asked from this device. */
   lookup(name: string): Promise<string[]>;
+  /** Looks up `count` different names, `<prefix>-<n>.traffic.holewatch.example`. */
+  flood(count: number, prefix: string): Promise<void>;
+  ping(): Promise<void>;
+  mac(): Promise<string>;
 }
 
 export interface ServerUnderTest {
@@ -30,11 +37,55 @@ export interface ServerUnderTest {
   /** How the app reaches it. */
   profile: ConnectionProfile;
   devices: [Device, Device];
+  /** Another device on the same network. It asks nothing until told to. */
+  addDevice(): Promise<Device>;
+  /** A raw call to the server's API. AdGuard Home's password is sent; for Pi-hole pass `sid`. */
+  request(path: string, options?: RequestOptions): Promise<{ status: number; data: any }>;
+  /** The stand-in upstream, which also serves `Extras.files` over HTTP. */
+  upstreamIp: string;
+  copy(content: string, path: string): Promise<void>;
+  restart(): Promise<void>;
   /** A command run inside the server's container; returns its output. */
   exec(command: string[]): Promise<string>;
   /** The last lines the server logged, for a failed run. */
   recentLog(): string;
   stop(): Promise<void>;
+}
+
+export interface RequestOptions {
+  method?: string;
+  body?: unknown;
+  sid?: string;
+}
+
+/** What a test needs on top of the usual setup. */
+export interface Extras {
+  /** Names the stand-in upstream answers as aliases for other names. */
+  cnames?: Record<string, string>;
+  /** Files the stand-in upstream serves over HTTP, by path. */
+  files?: Record<string, string>;
+  /** Names in the server's /etc/hosts. */
+  hosts?: { host: string; ipAddress: string }[];
+  /** More Pi-hole blocklists, each a list of domains, after the usual one. */
+  lists?: string[][];
+}
+
+/** An error and its causes on one line, root cause first. */
+function explain(error: unknown): string {
+  const parts: string[] = [];
+  for (let e = error; e; e = (e as Error).cause) parts.unshift((e as Error).message ?? String(e));
+  // Server logs hold colour codes and carriage returns, which would cut the line.
+  return parts.join(' <= ').replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').replace(/[\r\n]+/g, ' | ');
+}
+
+/** Starts a server, and says why if it doesn't: the test report only says the tests were cancelled. */
+export async function started<T>(image: string, start: () => Promise<T>): Promise<T> {
+  try {
+    return await start();
+  } catch (error) {
+    console.log(`problem: ${image} did not start: ${explain(error).slice(0, 3500)}`);
+    throw error;
+  }
 }
 
 /** Retries `check` until it returns something, or fails with its last error. */
@@ -66,25 +117,38 @@ interface Bench {
   device(serverIp: string): Promise<Device>;
 }
 
+const LOCAL_DNS = {
+  source: fileURLToPath(new URL('../scripts/verify-api/local-dns.mjs', import.meta.url)),
+  target: '/holewatch/local-dns.mjs',
+};
+
+const UPSTREAM = `
+const [cnames, files] = process.argv.slice(1).map((text) => JSON.parse(text));
+const dns = await import('/holewatch/local-dns.mjs');
+const { createServer } = await import('node:http');
+await dns.startFakeUpstream({ cnames, host: '0.0.0.0', port: 53 });
+createServer((request, response) => response.end(files[request.url] ?? '')).listen(80, () => console.log('upstream ready'));
+`;
+
+const FLOOD = `
+const [server, from, count, prefix] = process.argv.slice(1);
+const { lookup } = await import('/holewatch/local-dns.mjs');
+for (let i = 0; i < Number(count); i += 50) {
+  const batch = Array.from({ length: Math.min(50, Number(count) - i) }, (_, j) =>
+    lookup(server, from, prefix + '-' + (i + j) + '.traffic.holewatch.example'));
+  await Promise.all(batch);
+}
+`;
+
 /** The network, the stand-in upstream and the devices around one server. */
-async function startBench(): Promise<Bench> {
+async function startBench({ cnames = {}, files = {} }: Extras): Promise<Bench> {
   const network = await new Network().start();
   const containers: StartedTestContainer[] = [];
 
   const upstream = await new GenericContainer(NODE_IMAGE)
     .withNetwork(network)
-    .withCopyFilesToContainer([
-      {
-        source: fileURLToPath(new URL('../scripts/verify-api/local-dns.mjs', import.meta.url)),
-        target: '/holewatch/local-dns.mjs',
-      },
-    ])
-    .withCommand([
-      'node',
-      '--input-type=module',
-      '-e',
-      "const dns = await import('/holewatch/local-dns.mjs'); await dns.startFakeUpstream({ host: '0.0.0.0', port: 53 }); console.log('upstream ready');",
-    ])
+    .withCopyFilesToContainer([LOCAL_DNS])
+    .withCommand(['node', '--input-type=module', '-e', UPSTREAM, JSON.stringify(cnames), JSON.stringify(files)])
     .withWaitStrategy(Wait.forLogMessage('upstream ready'))
     .start();
   containers.push(upstream);
@@ -95,11 +159,20 @@ async function startBench(): Promise<Bench> {
     async device(serverIp) {
       const container = await new GenericContainer(NODE_IMAGE)
         .withNetwork(network)
+        .withCopyFilesToContainer([LOCAL_DNS])
         .withCommand(['tail', '-f', '/dev/null'])
         .start();
       containers.push(container);
+      const ip = container.getIpAddress(network.getName());
       return {
-        ip: container.getIpAddress(network.getName()),
+        ip,
+        async flood(count, prefix) {
+          await run(container, ['node', '--input-type=module', '-e', FLOOD, serverIp, ip, String(count), prefix]);
+        },
+        async ping() {
+          await run(container, ['ping', '-c', '1', '-W', '2', serverIp]);
+        },
+        mac: async () => (await run(container, ['cat', '/sys/class/net/eth0/address'])).trim().toLowerCase(),
         async lookup(name) {
           const { output } = await container.exec(['nslookup', name, serverIp]);
           // The answers follow "Name:"; the lines before it describe the server asked.
@@ -130,22 +203,62 @@ function logKeeper() {
   };
 }
 
+// Read each time it's needed: a restart can change the published port.
+const urlOf = (container: StartedTestContainer, port: number) =>
+  `http://${container.getHost()}:${container.getMappedPort(port)}`;
+
 function profile(serverType: ServerType, container: StartedTestContainer, port: number): ConnectionProfile {
   return {
     serverType,
     label: serverType,
-    baseUrl: `http://${container.getHost()}:${container.getMappedPort(port)}`,
+    baseUrl: urlOf(container, port),
     username: serverType === 'adguard' ? 'admin' : '',
     tokenOrPassword: PASSWORD,
     pollIntervalMs: 3000,
   };
 }
 
-export async function startAdGuard(image: string): Promise<ServerUnderTest> {
-  const bench = await startBench();
+/** The parts of a server under test that don't depend on which server it is. */
+function common(
+  bench: Bench,
+  server: StartedTestContainer,
+  port: number,
+  ip: string,
+  headers: Record<string, string>
+): Pick<ServerUnderTest, 'addDevice' | 'request' | 'upstreamIp' | 'copy' | 'restart' | 'exec' | 'stop'> {
+  return {
+    addDevice: () => bench.device(ip),
+    async request(path, { body, method = body ? 'POST' : 'GET', sid } = {}) {
+      const response = await fetch(`${urlOf(server, port)}${path}`, {
+        method,
+        headers: sid ? { ...headers, 'X-FTL-SID': sid } : headers,
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(20_000),
+      });
+      const text = await response.text();
+      try {
+        return { status: response.status, data: text ? JSON.parse(text) : null };
+      } catch {
+        return { status: response.status, data: text };
+      }
+    },
+    upstreamIp: bench.upstreamIp,
+    copy: (content, target) => server.copyContentToContainer([{ content, target }]),
+    restart: () => server.restart(),
+    exec: (command) => run(server, command),
+    async stop() {
+      await server.stop();
+      await bench.stop();
+    },
+  };
+}
+
+export async function startAdGuard(image: string, extras: Extras = {}): Promise<ServerUnderTest> {
+  const bench = await startBench(extras);
   const log = logKeeper();
   const server = await new GenericContainer(image)
     .withNetwork(bench.network)
+    .withExtraHosts(extras.hosts ?? [])
     .withExposedPorts(3000)
     .withLogConsumer(log.consume)
     .start();
@@ -198,26 +311,24 @@ export async function startAdGuard(image: string): Promise<ServerUnderTest> {
     serverType: 'adguard',
     profile: at,
     devices: [await bench.device(ip), await bench.device(ip)],
-    exec: (command) => run(server, command),
     recentLog: log.recent,
-    async stop() {
-      await server.stop();
-      await bench.stop();
-    },
+    ...common(bench, server, 3000, ip, headers),
   };
 }
 
-export async function startPihole(image: string): Promise<ServerUnderTest> {
-  const bench = await startBench();
+export async function startPihole(image: string, extras: Extras = {}): Promise<ServerUnderTest> {
+  const bench = await startBench(extras);
   const log = logKeeper();
   try {
-    return await setUpPihole(image, bench, log);
+    return await setUpPihole(image, extras, bench, log);
   } catch (error) {
     throw new Error(`Pi-hole setup failed. Server log: ${log.recent()}`, { cause: error });
   }
 }
 
-async function setUpPihole(image: string, bench: Bench, log: ReturnType<typeof logKeeper>): Promise<ServerUnderTest> {
+async function setUpPihole(image: string, extras: Extras, bench: Bench, log: ReturnType<typeof logKeeper>): Promise<ServerUnderTest> {
+  const lists = [[BLOCKED], ...(extras.lists ?? [])];
+  const path = (i: number) => `/etc/pihole/holewatch-${i + 1}.list`;
   const server = await new GenericContainer(image)
     .withNetwork(bench.network)
     .withExposedPorts(80)
@@ -227,11 +338,11 @@ async function setUpPihole(image: string, bench: Bench, log: ReturnType<typeof l
       FTLCONF_dns_listeningMode: 'ALL',
       FTLCONF_dns_rateLimit_count: '0',
     })
-    // A blocklist of our own. The image only adds its default list, a download,
-    // when there is no adlists.list; it builds the database from this one instead.
+    // Blocklists of our own. The image only adds its default list, a download,
+    // when there is no adlists.list; it builds the database from these instead.
     .withCopyContentToContainer([
-      { content: `${BLOCKED}\n`, target: '/etc/pihole/holewatch.list', mode: 0o644 },
-      { content: 'file:///etc/pihole/holewatch.list\n', target: '/etc/pihole/adlists.list', mode: 0o644 },
+      ...lists.map((domains, i) => ({ content: `${domains.join('\n')}\n`, target: path(i), mode: 0o644 })),
+      { content: lists.map((_, i) => `file://${path(i)}\n`).join(''), target: '/etc/pihole/adlists.list', mode: 0o644 },
     ])
     .withLogConsumer(log.consume)
     .withStartupTimeout(180_000)
@@ -250,11 +361,7 @@ async function setUpPihole(image: string, bench: Bench, log: ReturnType<typeof l
     serverType: 'pihole',
     profile: at,
     devices,
-    exec: (command) => run(server, command),
     recentLog: log.recent,
-    async stop() {
-      await server.stop();
-      await bench.stop();
-    },
+    ...common(bench, server, 80, ip, { 'Content-Type': 'application/json' }),
   };
 }
