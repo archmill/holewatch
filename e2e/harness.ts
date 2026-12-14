@@ -227,6 +227,12 @@ async function setUpPihole(image: string, bench: Bench, log: ReturnType<typeof l
       FTLCONF_dns_listeningMode: 'ALL',
       FTLCONF_dns_rateLimit_count: '0',
     })
+    // A blocklist of our own. The image only adds its default list, a download,
+    // when there is no adlists.list; it builds the database from this one instead.
+    .withCopyContentToContainer([
+      { content: `${BLOCKED}\n`, target: '/etc/pihole/holewatch.list', mode: 0o644 },
+      { content: 'file:///etc/pihole/holewatch.list\n', target: '/etc/pihole/adlists.list', mode: 0o644 },
+    ])
     .withLogConsumer(log.consume)
     .withStartupTimeout(180_000)
     .withWaitStrategy(Wait.forListeningPorts())
@@ -237,15 +243,6 @@ async function setUpPihole(image: string, bench: Bench, log: ReturnType<typeof l
 
   await eventually('Pi-hole to answer DNS', async () => (await devices[1].lookup(ALLOWED)).includes(UPSTREAM_ANSWER), 120_000);
 
-  // A blocklist of our own in place of the default download, built by `pihole -g`.
-  await run(server, ['sh', '-c', `echo ${BLOCKED} > /etc/pihole/holewatch.list && chmod 644 /etc/pihole/holewatch.list`]);
-  await run(server, [
-    'pihole-FTL',
-    'sqlite3',
-    '/etc/pihole/gravity.db',
-    "delete from adlist; insert into adlist(address, enabled) values ('file:///etc/pihole/holewatch.list', 1);",
-  ]);
-  await run(server, ['pihole', '-g']);
   await eventually('the blocklist to apply', async () => (await devices[1].lookup(BLOCKED)).includes(BLOCKED_ANSWER), 60_000);
 
   return {
