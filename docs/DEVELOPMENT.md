@@ -92,7 +92,7 @@ npm run build:apk
 
 This regenerates the native Android project (so `app.json` and icon changes are always applied), runs Gradle, and copies the result to `builds/holewatch-<version>-<commit>-release.apk`. Copy that file to your phone and install it.
 
-Local release builds are signed with Expo's debug key: fine for your own devices, not for the Play Store. For store builds, use EAS (`eas build --profile production --platform android`), which creates and keeps a proper signing key.
+Local release builds are signed with Expo's debug key: fine for your own devices, not for publishing. To publish, set up your own key and run `npm run build:release`; see [Publishing](PUBLISHING.md).
 
 ## Tests and checks
 

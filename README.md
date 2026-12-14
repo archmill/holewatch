@@ -7,12 +7,12 @@ Monitor your DNS ad blocker, pause blocking, browse the query log and manage all
 
 [![CI](https://github.com/archmill/holewatch/actions/workflows/ci.yml/badge.svg)](https://github.com/archmill/holewatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-![Platforms: Android and iOS](https://img.shields.io/badge/platforms-Android%20%7C%20iOS-blue)
+![Platform: Android](https://img.shields.io/badge/platform-Android-blue)
 ![Works with Pi-hole v6 and AdGuard Home](https://img.shields.io/badge/works%20with-Pi--hole%20v6%20%7C%20AdGuard%20Home-orange)
 
 </div>
 
-HoleWatch is a **mobile app for Pi-hole and AdGuard Home, for Android and iOS**. It connects straight from your phone to your own server over your home network or Tailscale. There is no account, no cloud service and no extra server to run.
+**Fix what your ad blocker breaks.** HoleWatch is an **Android app for Pi-hole and AdGuard Home**, talking only to your own servers. It connects straight from your phone over your home network or Tailscale. There is no account, no cloud service and no extra server to run.
 
 <div align="center">
 <img src="docs/screenshots/overview.png" width="23%" alt="HoleWatch dashboard showing DNS filtering status, pause buttons, query totals, percent blocked and a traffic chart" />
@@ -31,7 +31,7 @@ HoleWatch is a **mobile app for Pi-hole and AdGuard Home, for Android and iOS**.
 - **Allow and block rules:** add or remove rules as exact domains, domains with all their subdomains (AdGuard Home), or regular expressions. Includes input validation, regex presets and a rule tester that shows what a domain would match.
 - **Change log with undo:** every rule change and pause made from the app is listed on the Changes tab, and can be undone if nothing has changed it since.
 - **Several servers:** save as many Pi-hole and AdGuard Home servers as you like and switch between them.
-- **Private by design:** passwords are kept in the iOS Keychain or Android Keystore, and the app only talks to the servers you add. See [Privacy and security](#privacy-and-security).
+- **Private by design:** passwords are kept in the Android Keystore, and the app only talks to the servers you add. See [Privacy and security](#privacy-and-security).
 
 ## Supported servers
 
@@ -63,10 +63,11 @@ This comparison is based on the projects' public pages when this was written and
 
 ## Install
 
-HoleWatch isn't on an app store yet.
+HoleWatch is for Android, and isn't on an app store yet.
 
-- **Android:** download the APK from the [Releases page](https://github.com/archmill/holewatch/releases) if one is available, or [build it yourself](docs/DEVELOPMENT.md#build-an-installable-apk) with `npm run build:apk`.
-- **iOS:** the code is cross-platform, but iOS builds need an Apple developer account and are not regularly tested. See [Development](docs/DEVELOPMENT.md).
+- **Download:** get the APK from the [Releases page](https://github.com/archmill/holewatch/releases), once there is a release. Each release lists the SHA-256 checksum of its files.
+- **Updates:** [Obtainium](https://github.com/ImranR98/Obtainium) can install from GitHub releases and tell you about new ones. Add `https://github.com/archmill/holewatch` as an app. HoleWatch itself never checks for updates.
+- **Or build it yourself:** [`npm run build:apk`](docs/DEVELOPMENT.md#build-an-installable-apk).
 
 ## Connect to your server
 
@@ -82,11 +83,11 @@ No server at hand? `npm run demo` starts a fake Pi-hole and AdGuard Home with ma
 ## Privacy and security
 
 - **No tracking.** HoleWatch has no analytics, no crash reporting and no accounts. It makes network requests only to the servers you add.
-- **Passwords stay on your device**, in the iOS Keychain or Android Keystore (through `expo-secure-store`), not in plain storage.
+- **Passwords stay on your device**, in the Android Keystore (through `expo-secure-store`), not in plain storage.
 - **Pi-hole sessions** are kept in memory only, and **AdGuard Home** sign-in uses HTTP Basic authentication on each request.
 - **Plain HTTP is allowed** so the app can reach servers on your local network. Anyone on that network could read the traffic between your phone and the server, so use HTTPS or a VPN such as Tailscale if you don't fully trust the network.
 
-To report a security problem, read [SECURITY.md](SECURITY.md).
+To report a security problem, read [SECURITY.md](SECURITY.md). The full [privacy policy](docs/PRIVACY.md) is a draft until the app is published.
 
 ## FAQ
 
