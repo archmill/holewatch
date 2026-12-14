@@ -38,6 +38,7 @@
     "build:apk": "node scripts/build-apk.mjs",
     "test": "node --import tsx --test \"src/**/*.test.ts\" \"scripts/**/*.test.mjs\"",
     "demo": "node scripts/demo-server.mjs",
+    "build:release": "node scripts/build-apk.mjs --release-key",
     "verify:api": "node scripts/verify-api.mjs",
     "test:e2e": "node --import tsx --test --test-timeout=600000 \"e2e/**/*.test.ts\""
   },
