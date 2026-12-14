@@ -9,14 +9,17 @@ App.tsx                  App shell: header, tabs, storage hydration
 src/
   api/errors.ts          Turns API errors into readable messages
   servers/               One RTK Query slice per DNS service
-    index.ts             The two lookup tables (endpoints, hooks) and useServerHooks
+    index.ts             The hooks lookup table and useServerHooks
+    endpoints.ts         The endpoints lookup table, for code outside React
+    onServer.ts          Changes a saved server that may not be the active one
     types.ts             The hooks every server must provide
     info.ts              Per-service facts for the UI (name, login fields, rule kinds)
     baseQuery.ts         Request helpers shared by the servers' base queries
     pihole/              Pi-hole v6: slice, base query with session login, mappers
     adguard/             AdGuard Home: slice, Basic-auth base query, mappers, custom-rule syntax
   store/
-    index.ts             Store setup, refetch on app focus
+    index.ts             The app's store, refetch on app focus
+    createStore.ts       Store setup, shared with tests
     piholeSlice.ts       UI state and saved server profiles
     sessionSlice.ts      Login sessions, e.g. Pi-hole's (in memory)
     listeners.ts         Clears the API caches when the active server changes
@@ -34,12 +37,14 @@ scripts/                 Build and icon scripts
 
 Each server has its own RTK Query slice (`piholeApi`, `adguardApi`) with its own base query and authentication. Endpoints are plain RTK Query: a `query` plus a `transformResponse` that maps the response to the app's models in `src/types/models.ts`, and cache tags so rule changes refresh the list automatically. An endpoint that needs several requests (such as AdGuard Home's summary) uses `queryFn` with `fetchWithBQ`.
 
-`src/servers/index.ts` holds two lookup tables keyed by server type, built from the same slices:
+`src/servers` holds two lookup tables keyed by server type, built from the same slices:
 
 - `serverHooks` is for screens. `useServerHooks()` returns the active server's hooks, so a screen writes `const { useGetSummaryQuery } = useServerHooks()` and never checks the server type.
 - `serverEndpoints` is for code outside React components, such as `store.dispatch(serverEndpoints[type].getSummary.initiate())`.
 
 TypeScript checks that every server provides every shared endpoint and hook. The screens show only what the active server supports (for example its rule kinds, from `src/servers/info.ts`). Features only one service has go in that service's own slice and are used by their own screens, so they only appear for that service.
+
+Requests go to the active server unless they name a saved one with `profileId`. Outside the screens, use `onServer(store, profileId, (server) => ...)`: it never switches the active server, keeps that server's cache and session as they are, and logs out of the other one when done. Cache tags carry the `profileId` (`src/servers/tags.ts`).
 
 When the active server changes, `src/store/listeners.ts` resets every API cache so no screen shows another server's data.
 

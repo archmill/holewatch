@@ -17,6 +17,11 @@ export interface ServerRequest extends FetchArgs {
    * (used by "Test connection"). Nothing is cached for it.
    */
   target?: ConnectionProfile;
+  /**
+   * Send this request to a saved server, active or not. Code outside the screens
+   * uses it through `onServer` (`src/servers/onServer.ts`).
+   */
+  profileId?: string;
 }
 
 export type ServerArgs = string | ServerRequest;
@@ -38,9 +43,19 @@ export function splitArgs(args: ServerArgs): ServerRequest {
   return typeof args === 'string' ? { url: args } : args;
 }
 
-/** The target server: `target` if given, else the active profile. */
-export function resolveServer(api: BaseQueryApi, target?: ConnectionProfile): ServerTarget | null {
-  return target ?? selectActiveProfile(api.getState() as StateWithUi);
+/**
+ * The server a request goes to: `target` if given, else the saved profile named
+ * by `profileId`, else the active profile. A `profileId` that is no longer saved
+ * gives no server, so its request never lands on the active one.
+ */
+export function resolveServer(
+  api: BaseQueryApi,
+  { target, profileId }: Pick<ServerRequest, 'target' | 'profileId'>
+): ServerTarget | null {
+  if (target) return target;
+  const state = api.getState() as StateWithUi;
+  if (profileId === undefined) return selectActiveProfile(state);
+  return state.piholeUi.profiles.find((profile) => profile.id === profileId) ?? null;
 }
 
 export function toApiUrl(server: ConnectionProfile, apiRoot: string, url: string): string {

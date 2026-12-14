@@ -17,7 +17,17 @@ import type {
  * `src/servers/index.ts` picks the active server's.
  */
 
-export interface AddDomainRuleArgs {
+/**
+ * Names the saved server to use. Screens leave it out and get the active server;
+ * other code goes through `onServer`.
+ */
+export interface OnServer {
+  profileId?: string;
+}
+
+export type SetBlockingArgs = { enabled: boolean; timerSeconds: number | null } & OnServer;
+
+export interface AddDomainRuleArgs extends OnServer {
   domain: string;
   type: RuleType;
   kind: RuleKind;
@@ -54,10 +64,10 @@ export interface ServerHooks {
   useGetTopClientsQuery: QueryHook<{ count: number }, TopClientItem[]>;
   useGetQueriesQuery: QueryHook<{ length: number }, QueryLogEntry[]>;
   useGetBlockingQuery: QueryHook<void, BlockingState>;
-  useSetBlockingMutation: MutationHook<{ enabled: boolean; timerSeconds: number | null }, BlockingState>;
+  useSetBlockingMutation: MutationHook<SetBlockingArgs, BlockingState>;
   useGetDomainsQuery: QueryHook<void, DomainRule[]>;
   useAddDomainMutation: MutationHook<AddDomainRuleArgs, unknown>;
-  useDeleteDomainMutation: MutationHook<DomainRule, unknown>;
+  useDeleteDomainMutation: MutationHook<DomainRule & OnServer, unknown>;
   useTestConnectionMutation: MutationHook<ConnectionProfile, SummaryStats>;
 }
 

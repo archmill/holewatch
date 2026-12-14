@@ -1,27 +1,9 @@
-import { configureStore } from '@reduxjs/toolkit';
 import { setupListeners } from '@reduxjs/toolkit/query/react';
 import { AppState } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import { adguardApi } from '../servers/adguard/api';
-import { piholeApi } from '../servers/pihole/api';
-import { listenerMiddleware } from './listeners';
-import piholeUiReducer from './piholeSlice';
-import sessionReducer from './sessionSlice';
+import { createAppStore } from './createStore';
 
-export function createAppStore() {
-  return configureStore({
-    reducer: {
-      piholeUi: piholeUiReducer,
-      session: sessionReducer,
-      [piholeApi.reducerPath]: piholeApi.reducer,
-      [adguardApi.reducerPath]: adguardApi.reducer,
-    },
-    middleware: (getDefaultMiddleware) =>
-      getDefaultMiddleware()
-        .prepend(listenerMiddleware.middleware)
-        .concat(piholeApi.middleware, adguardApi.middleware),
-  });
-}
+export { createAppStore };
 
 export const store = createAppStore();
 

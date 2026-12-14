@@ -98,7 +98,7 @@ async function requestOnce(
     if ('error' in auth) return { error: auth.error };
     sid = auth.session.token;
   }
-  const { target: _target, ...fetchArgs } = request;
+  const { target: _target, profileId: _profileId, ...fetchArgs } = request;
   const result = await rawBaseQuery(
     withHeaders(fetchArgs, toApiUrl(server, API_ROOT, request.url), sidHeader(sid)),
     api,
@@ -112,7 +112,7 @@ async function requestOnce(
 /**
  * Base query for the Pi-hole v6 REST API (`/api`).
  *
- * - Sends requests to the active profile (or `args.target`).
+ * - Sends requests to the active profile (or `args.profileId` / `args.target`).
  * - Logs in with the profile's password and keeps the session in the
  *   `session` slice; parallel requests share a single login.
  * - On 401 (expired or revoked session) logs in again and retries once.
@@ -123,14 +123,14 @@ export const piholeBaseQuery: BaseQueryFn<ServerArgs, unknown, FetchBaseQueryErr
   extraOptions
 ) => {
   const request = splitArgs(args);
-  const server = resolveServer(api, request.target);
+  const server = resolveServer(api, request);
   if (!server) return { error: noServerError };
 
   // Unsaved server (Test connection): throwaway session, nothing cached.
   if (request.target || !server.id) return requestOnce(request, server, api, extraOptions);
 
   const saved = server as ServerTarget & { id: string };
-  const { target: _target, ...fetchArgs } = request;
+  const { target: _target, profileId: _profileId, ...fetchArgs } = request;
   const send = async (sid: string | null) =>
     rawBaseQuery(withHeaders(fetchArgs, toApiUrl(saved, API_ROOT, request.url), sidHeader(sid)), api, extraOptions);
 

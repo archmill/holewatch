@@ -33,15 +33,15 @@ function authHeaders(server: ServerTarget): Record<string, string> {
  *
  * AdGuard Home accepts HTTP Basic auth on every request, so there is no
  * session: each request carries the profile's username and password. Sends
- * requests to the active profile (or `args.target`).
+ * requests to the active profile (or `args.profileId` / `args.target`).
  */
 export const adguardBaseQuery: BaseQueryFn<ServerArgs, unknown, FetchBaseQueryError> = async (
   args,
   api,
   extraOptions
 ) => {
-  const { target, ...request } = splitArgs(args);
-  const server = resolveServer(api, target);
+  const { target, profileId, ...request } = splitArgs(args);
+  const server = resolveServer(api, { target, profileId });
   if (!server) return { error: noServerError };
 
   const result = await rawBaseQuery(
