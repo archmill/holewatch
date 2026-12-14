@@ -79,7 +79,11 @@ for (const image of ADGUARD_IMAGES) {
       // More than the 1000 entries held in memory, so pages cross into the log file.
       await Promise.all([a.flood(1300, 'a'), b.flood(1300, 'b')]);
       const entries = async (search: string) => (await queryLog({ search, limit: 100_000, offset: 0 })).data;
-      await eventually('every lookup to be logged', async () => (await entries('.traffic.')).length === 2600);
+      // Distinct names: a lookup that was retried is logged twice.
+      await eventually('every lookup to be logged', async () => {
+        assert.equal(new Set((await entries('.traffic.')).map((e) => e.question.name)).size, 2600);
+        return true;
+      });
 
       const pagedNames = async (search: string) => {
         const names = new Set<string>();

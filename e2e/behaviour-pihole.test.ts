@@ -273,6 +273,12 @@ describe(`${PIHOLE_IMAGE} behaviour`, () => {
            4, 0.001, 0, case when i % 200 = 100 then -3 else null end
          from n;`,
     ]);
+    // It only answers with rows it knew about when it started.
+    await server.restart();
+    await eventually('Pi-hole to be back', async () => {
+      await signIn();
+      return true;
+    });
     const params = { domain: full('wanted'), client_ip: '10.78.0.3', from: now - 7 * 86_400, until: now, length: 1000 };
     const week = await queries({ ...params, disk: true });
     assert.equal(week.queries.length, 70);
