@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
+import { PhoneNetworkCard } from '../components/PhoneNetworkCard';
 import { useAppDispatch, useAppSelector } from '../store';
 import { getErrorMessage } from '../api/errors';
 import {
@@ -367,6 +368,8 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
           </Pressable>
         </View>
       </View>
+
+      {__DEV__ && <PhoneNetworkCard palette={palette} />}
 
       <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
         <Text style={[styles.cardTitle, { color: palette.text }]}>Appearance</Text>

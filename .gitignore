@@ -34,3 +34,6 @@ Thumbs.db
 
 # Claude Code worktrees (full project copies; keep them out of EAS build archives)
 .claude/worktrees/
+
+# Build output of local native modules
+/modules/*/android/build/
