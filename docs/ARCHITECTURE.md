@@ -23,8 +23,9 @@ src/
   screens/               Overview, Queries, Rules and Connect tabs
   components/            Shared UI (traffic chart, rule sheet, loading and error state)
   hooks/                 Shared query options and pull-to-refresh
-  services/secretStore.ts  Password storage (Keychain / Keystore)
+  services/              Password storage (Keychain / Keystore) and the phone's network settings
   utils/piholeRules.ts   Domain and regex validation, rule matching, formatting
+modules/holewatch-native/  Our own Android native module (Kotlin), no third-party code
 plugins/                 Expo config plugins
 scripts/                 Build and icon scripts
 ```
@@ -45,6 +46,12 @@ When the active server changes, `src/store/listeners.ts` resets every API cache 
 ## Saved servers and passwords
 
 Server profiles are saved in AsyncStorage without their passwords. Passwords go to the iOS Keychain or Android Keystore through `expo-secure-store` (`src/services/secretStore.ts`) and are loaded into memory when the app starts. Pi-hole session ids are kept in memory only (`sessionSlice`).
+
+## Native module
+
+`modules/holewatch-native` is a local [Expo module](https://docs.expo.dev/modules/overview/) that Expo links into the build automatically. It reads the current network's DNS servers, Private DNS setting and the phone's own addresses, using the `ACCESS_NETWORK_STATE` permission. Screens go through `src/services/phoneNetwork.ts`, which says why when there's nothing to report (no module, no network, or Android refused). Parsing is in `src/utils/phoneNetwork.ts`.
+
+Development builds show the values in a "This phone" card on the Connect tab. Changing Kotlin code needs a new native build; it isn't available in Expo Go or on iOS.
 
 ## Adding a new server type
 
