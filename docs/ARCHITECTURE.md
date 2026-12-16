@@ -51,6 +51,10 @@ Requests go to the active server unless they name a saved one with `profileId`. 
 
 When the active server changes, `src/store/listeners.ts` resets every API cache so no screen shows another server's data.
 
+## Demo mode
+
+**Try with demo data** saves two ordinary profiles whose address is `http://demo.holewatch.invalid`. Every request to a server goes through `serverFetch` (`src/demo/index.ts`), which answers that address from the fake servers in `src/demo/fakeServers.mjs` and passes everything else to `fetch`. The screens and server clients don't know the difference. The same fake servers are what `npm run demo` serves over HTTP, so they use nothing specific to Node or to the phone.
+
 ## Change log and undo
 
 `src/store/changeListener.ts` watches the three requests that change a server (add rule, delete rule, pause or resume blocking) and records each one the server accepted: server, time, where in the app it came from (`source`), and what changed. The Changes tab lists them. The log stays on the phone, holds no passwords, and keeps the last 500 entries or 90 days (`src/utils/changeLog.ts`).

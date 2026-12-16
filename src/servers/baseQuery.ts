@@ -4,6 +4,7 @@ import {
   type FetchArgs,
   type FetchBaseQueryError,
 } from '@reduxjs/toolkit/query/react';
+import { serverFetch } from '../demo';
 import { selectActiveProfile, type StateWithUi } from '../store/piholeSlice';
 import type { ConnectionProfile } from '../types/models';
 
@@ -31,8 +32,8 @@ export type ServerTarget = ConnectionProfile & { id?: string };
 
 export const REQUEST_TIMEOUT_MS = 6500;
 
-/** Plain `fetch` with a timeout. The server base queries add their URL root and auth. */
-export const rawBaseQuery = fetchBaseQuery({ timeout: REQUEST_TIMEOUT_MS });
+/** `fetch` with a timeout. The server base queries add their URL root and auth. */
+export const rawBaseQuery = fetchBaseQuery({ timeout: REQUEST_TIMEOUT_MS, fetchFn: serverFetch });
 
 export const noServerError: FetchBaseQueryError = {
   status: 'CUSTOM_ERROR',

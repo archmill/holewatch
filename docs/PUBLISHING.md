@@ -56,7 +56,7 @@ Google shows the developer's legal name, country and email on the store page. Us
 - [ ] App content declarations and the Data safety form (no data is collected)
 - [ ] Store listing: names, descriptions, icon, screenshots from the demo server, category, content rating, support contact
 - [ ] The description says the app is third-party, and avoids "official" and both products' logos
-- [ ] A way for reviewers to test, since they have no server: a reachable demo server or a screen recording
+- [ ] Sign in details for reviewers, who have no server: "No account or password is needed. On the Connect tab, tap Try with demo data."
 - [ ] Closed test track with the `.aab`, and testers added
 - [ ] If asked about plain HTTP: servers on a home network can't have a public certificate
 
