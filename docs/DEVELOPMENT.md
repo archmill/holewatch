@@ -64,7 +64,9 @@ HoleWatch uses native modules (such as `expo-secure-store`), so it runs in a **d
 
 ## Try it without a server
 
-`npm run demo` starts a fake Pi-hole v6 and AdGuard Home with made-up data (invented device names, generic domains, a live query log). It's handy for trying the app, developing a feature, or taking screenshots without exposing your own network.
+In the app, with no server saved, tap **Try with demo data** on the **Connect** tab. It adds a demo Pi-hole and a demo AdGuard Home that live inside the app and send nothing over the network. Their changes last until the app is closed.
+
+To develop against real HTTP requests, `npm run demo` starts a fake Pi-hole v6 and AdGuard Home with made-up data (invented device names, generic domains, a live query log). It's handy for trying the app, developing a feature, or taking screenshots without exposing your own network.
 
 ```bash
 npm run demo                 # listens on port 8080
@@ -80,7 +82,7 @@ The script prints the addresses to use. In the app's **Connect** tab, add:
 
 Your phone and computer must be on the same network. Both fake servers share one port (Pi-hole answers under `/api`, AdGuard Home under `/control`). Changes you make, such as pausing blocking or adding rules, last until you stop the script. The demo is for local use only; don't expose it to the internet.
 
-The data is generated in `scripts/demo-server.mjs`, which is also a compact reference for the two APIs the app uses.
+Both are the same fake servers, in `src/demo/fakeServers.mjs`, which is also a compact reference for the two APIs the app uses.
 
 ## Build an installable APK
 

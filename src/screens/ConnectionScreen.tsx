@@ -3,6 +3,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { PhoneNetworkCard } from '../components/PhoneNetworkCard';
+import { DEMO_PROFILES, isDemoServer } from '../demo';
 import { useAppDispatch, useAppSelector } from '../store';
 import { getErrorMessage } from '../api/errors';
 import {
@@ -12,6 +13,7 @@ import {
   saveProfile,
   selectProfile,
   setActionBanner,
+  setActiveTab,
   THEME_STORAGE_KEY,
   toggleTheme,
 } from '../store/piholeSlice';
@@ -123,6 +125,15 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
     ]);
   };
 
+  const handleDemo = () => {
+    setErrorMsg(null);
+    setStatusMsg(null);
+    // The last one saved becomes the active server.
+    [...DEMO_PROFILES].reverse().forEach((demo) => dispatch(saveProfile(demo)));
+    dispatch(setActiveTab('overview'));
+    dispatch(setActionBanner('Showing made-up demo data'));
+  };
+
   const buildCandidateProfile = (): SavedProfile | null => {
     const checked = validateConnectionUrl(baseUrl);
     if (!checked.valid) {
@@ -191,8 +202,24 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
           </Pressable>
         </View>
         {profiles.length === 0 && (
+          <>
+            <Text style={[styles.cardSub, { color: palette.textSubtle }]}>
+              No servers yet. Add your Pi-hole or AdGuard Home server below to start monitoring it, or look
+              around with made-up data first.
+            </Text>
+            <Pressable
+              onPress={handleDemo}
+              accessibilityRole="button"
+              style={[styles.demoBtn, { borderColor: palette.border, backgroundColor: palette.surfaceAlt }]}
+            >
+              <Ionicons name="play-outline" size={16} color={palette.text} />
+              <Text style={[styles.secondaryBtnText, { color: palette.text }]}>Try with demo data</Text>
+            </Pressable>
+          </>
+        )}
+        {profiles.some(isDemoServer) && (
           <Text style={[styles.cardSub, { color: palette.textSubtle }]}>
-            No servers yet. Add your Pi-hole or AdGuard Home server below to start monitoring it.
+            The demo servers hold made-up data inside the app. Delete them when you add your own.
           </Text>
         )}
         {profiles.map((p) => {
@@ -516,6 +543,15 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  demoBtn: {
+    minHeight: 46,
+    borderWidth: 1,
+    borderRadius: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
   },
   secondaryBtnText: {
     fontSize: 14,

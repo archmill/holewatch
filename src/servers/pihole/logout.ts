@@ -1,3 +1,5 @@
+import { serverFetch } from '../../demo';
+
 /**
  * Ends a Pi-hole session on the server (`DELETE /api/auth`).
  *
@@ -9,7 +11,7 @@ export async function logoutPiholeSession(baseUrl: string, sid: string): Promise
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 4000);
   try {
-    await fetch(`${baseUrl}/api/auth`, {
+    await serverFetch(`${baseUrl}/api/auth`, {
       method: 'DELETE',
       headers: { 'X-FTL-SID': sid },
       signal: controller.signal,
