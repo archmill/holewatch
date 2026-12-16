@@ -1,10 +1,8 @@
 # HoleWatch privacy policy
 
-> **Draft.** Fill in the three `[PLACEHOLDERS]`, read it once against the current app, then delete this note.
+_Last updated: December 15, 2026_
 
-_Last updated: [DATE]_
-
-HoleWatch is a free, open-source Android app that connects to Pi-hole and AdGuard Home servers that you run. It is published by [PUBLISHER NAME]. Questions about this policy: [CONTACT EMAIL].
+HoleWatch is a free, open-source Android app that connects to Pi-hole and AdGuard Home servers that you run. It is published by archmill. Questions about this policy: ammar.altahan.apps@gmail.com.
 
 HoleWatch is a third-party app. It isn't made, endorsed or supported by Pi-hole or AdGuard.
 
@@ -50,4 +48,4 @@ If this policy changes, the new version will be published at the same address wi
 
 ## Contact
 
-[CONTACT EMAIL]
+ammar.altahan.apps@gmail.com
