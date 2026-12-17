@@ -1,6 +1,6 @@
 {
   "name": "holewatch-mobile",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Mobile app for monitoring and managing self-hosted Pi-hole and AdGuard Home DNS servers.",
   "license": "MIT",
   "repository": {

@@ -2,7 +2,7 @@
   "expo": {
     "name": "HoleWatch",
     "slug": "holewatch-pihole",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "icon": "./assets/icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
@@ -33,7 +33,7 @@
     "scheme": "holewatch",
     "android": {
       "package": "com.holewatch.app",
-      "versionCode": 2,
+      "versionCode": 3,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
