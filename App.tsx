@@ -299,8 +299,14 @@ function HoleWatchShell() {
         )}
 
         {actionBanner && (
-          <View style={[styles.toast, { backgroundColor: palette.primaryBtn }]}>
-            <Text style={[styles.toastText, { color: palette.primaryBtnText }]} numberOfLines={2}>
+          // A strip across the screen, not a rounded box: it must not look like a button.
+          <View
+            style={[styles.notice, { backgroundColor: palette.surfaceAlt, borderTopColor: palette.border }]}
+            pointerEvents="none"
+            accessibilityLiveRegion="polite"
+          >
+            <Ionicons name="information-circle-outline" size={16} color={palette.textSubtle} />
+            <Text style={[styles.noticeText, { color: palette.textMuted }]} numberOfLines={2}>
               {actionBanner}
             </Text>
           </View>
@@ -434,19 +440,21 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
   },
-  toast: {
+  notice: {
     position: 'absolute',
-    left: 16,
-    right: 16,
-    bottom: 12,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    left: 0,
+    right: 0,
+    bottom: -1, // covers the hairline that rounding can leave above the tab bar
+    borderTopWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
   },
-  toastText: {
+  noticeText: {
+    flex: 1,
     fontSize: 13,
-    fontWeight: '600',
-    textAlign: 'center',
   },
   tabBar: {
     minHeight: 62,
