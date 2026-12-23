@@ -107,7 +107,7 @@ function SetupStep({ palette, profile }: { palette: AppPalette; profile: SavedPr
       blockingEnabled: blocking.enabled,
       deviceSeen: !isThisPhone || seen,
       phone: isThisPhone ? data.phone : undefined,
-      serverUrls: profiles.map((saved) => saved.baseUrl),
+      serverUrls: profiles.filter((saved) => !isDemoServer(saved)).map((saved) => saved.baseUrl),
     });
 
   const stops = check(false).filter((problem) => problem.stops);
@@ -316,8 +316,8 @@ function ResultStep({ palette, session }: { palette: AppPalette; session: Troubl
         <Text style={[styles.body, { color: palette.textMuted }]}>{summary}</Text>
         {tested && profiles.length > 1 && (
           <Text style={[styles.body, { color: palette.textMuted }]}>
-            Only {tested.label} was checked. If {where} uses your other servers too, one of them may have blocked
-            something else.
+            Only {tested.label} was checked. If {where} uses your other servers too, they may have blocked
+            something as well.
           </Text>
         )}
         {!complete && (
