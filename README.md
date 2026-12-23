@@ -26,6 +26,7 @@ Monitor your DNS ad blocker, pause blocking, browse the query log and manage all
 ## Features
 
 - **Dashboard:** total and blocked queries, percent blocked, a 24-bucket traffic chart, and top blocked domains, permitted domains and clients. It refreshes automatically at an interval you choose.
+- **Troubleshoot:** when an app or site isn't working, pick the device, make the problem happen, and see what your server blocked meanwhile, with new blocks first. It only reads the query log and changes nothing.
 - **Pause and resume blocking:** pause DNS blocking for 5 or 15 minutes, disable it, or resume it, from the dashboard or the header.
 - **Query log:** recent DNS queries with search and filters for blocked, allowed and cached. Tap any domain to block or allow it.
 - **Allow and block rules:** add or remove rules as exact domains, domains with all their subdomains (AdGuard Home), or regular expressions. Includes input validation, regex presets and a rule tester that shows what a domain would match.

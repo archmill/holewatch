@@ -14,17 +14,10 @@ import type { AppPalette } from '../theme/colors';
 import type { SavedProfile } from '../types/models';
 import { describeLastQuery, findPhone, type NetworkDevice } from '../utils/devices';
 import { BASELINE_MS, describeSuspect } from '../utils/troubleshoot';
-import { checkSetup, type SetupProblem } from '../utils/troubleshootChecks';
+import { checkSetup, describeProblem, explainNoQueries } from '../utils/troubleshootChecks';
 
 /** Devices listed before "Show all": a server may remember hundreds. */
 const DEVICES_SHOWN = 6;
-
-/** What has to change on the server before a test can work. */
-const STOP_REASONS: Partial<Record<SetupProblem['code'], string>> = {
-  'log-off': "The query log is off on this server. Turn it on in the server's settings, then try again.",
-  'domains-hidden': 'This server hides domain names in its query log. Change its privacy setting, then try again.',
-  'devices-hidden': 'This server hides which device made a query. Change its privacy setting, then try again.',
-};
 
 type Device = TroubleshootSession['device'];
 
@@ -81,11 +74,16 @@ export function TroubleshootScreen({ palette }: { palette: AppPalette }) {
 
 function SetupStep({ palette, profile }: { palette: AppPalette; profile: SavedProfile }) {
   const [showAll, setShowAll] = useState(false);
+  /** A device picked but not started yet, because something could spoil its test. */
+  const [picked, setPicked] = useState<Device | null>(null);
+  const profiles = useAppSelector((state) => state.piholeUi.profiles);
   const { id, baseUrl } = profile;
   const load = useCallback(async () => {
     const [setup, network] = await Promise.all([readSetup(store, id), readPhoneNetwork()]);
-    const phone = network.status === 'ok' ? network.network : null;
-    return { setup, addresses: isDemoServer({ baseUrl }) ? DEMO_PHONE_ADDRESSES : phone?.addresses ?? [] };
+    // The real phone's network says nothing about the demo network.
+    if (isDemoServer({ baseUrl })) return { setup, addresses: DEMO_PHONE_ADDRESSES };
+    const phone = network.status === 'ok' ? network.network : undefined;
+    return { setup, addresses: phone?.addresses ?? [], phone };
   }, [id, baseUrl]);
   const { data, error, retry } = useAsyncData(load);
 
@@ -102,17 +100,25 @@ function SetupStep({ palette, profile }: { palette: AppPalette; profile: SavedPr
   }
 
   const { settings, blocking, devices } = data.setup;
-  const stops = checkSetup({ settings, blockingEnabled: blocking.enabled, deviceSeen: true, serverUrls: [] }).filter(
-    (problem) => problem.stops
-  );
+  const { phone, seen, others } = findPhone(devices, data.addresses);
+  const check = (isThisPhone: boolean) =>
+    checkSetup({
+      settings,
+      blockingEnabled: blocking.enabled,
+      deviceSeen: !isThisPhone || seen,
+      phone: isThisPhone ? data.phone : undefined,
+      serverUrls: profiles.map((saved) => saved.baseUrl),
+    });
+
+  const stops = check(false).filter((problem) => problem.stops);
   if (stops.length > 0) {
     return (
       <ScrollView contentContainerStyle={styles.container}>
         <View style={[styles.card, { backgroundColor: palette.amberBg, borderColor: palette.amberBorder }]}>
           <Text style={[styles.cardTitle, { color: palette.text }]}>This server can't be tested yet</Text>
-          {stops.map(({ code }) => (
-            <Text key={code} style={[styles.body, { color: palette.textMuted }]}>
-              {STOP_REASONS[code]}
+          {stops.map((problem) => (
+            <Text key={problem.code} style={[styles.body, { color: palette.textMuted }]}>
+              {describeProblem(problem)}
             </Text>
           ))}
         </View>
@@ -121,10 +127,8 @@ function SetupStep({ palette, profile }: { palette: AppPalette; profile: SavedPr
     );
   }
 
-  const { phone, seen, others } = findPhone(devices, data.addresses);
   const now = Date.now() + settings.clockOffsetMs;
-  const start = ({ name, addresses }: NetworkDevice, isThisPhone: boolean) => {
-    const device: Device = { name, addresses, isThisPhone };
+  const start = (device: Device) => {
     try {
       startTest(store, id, device, settings);
     } catch (err) {
@@ -132,10 +136,40 @@ function SetupStep({ palette, profile }: { palette: AppPalette; profile: SavedPr
     }
   };
 
+  if (picked) {
+    return (
+      <ScrollView contentContainerStyle={styles.container}>
+        <View style={[styles.card, { backgroundColor: palette.amberBg, borderColor: palette.amberBorder }]}>
+          <Text style={[styles.cardTitle, { color: palette.text }]}>Worth a look before you start</Text>
+          {check(picked.isThisPhone).map((problem) => (
+            <Text key={problem.code} style={[styles.body, { color: palette.textMuted }]}>
+              {describeProblem(problem)}
+            </Text>
+          ))}
+        </View>
+        <Button palette={palette} label="Start anyway" primary onPress={() => start(picked)} />
+        <Button
+          palette={palette}
+          label="Check again"
+          onPress={() => {
+            setPicked(null);
+            retry();
+          }}
+        />
+      </ScrollView>
+    );
+  }
+
+  const pick = ({ name, addresses }: NetworkDevice, isThisPhone: boolean) => {
+    const device: Device = { name, addresses, isThisPhone };
+    if (check(isThisPhone).length > 0) setPicked(device);
+    else start(device);
+  };
+
   const row = (device: NetworkDevice, title: string, detail: string, isThisPhone: boolean) => (
     <Pressable
       key={isThisPhone ? 'this-phone' : device.addresses.join()}
-      onPress={() => start(device, isThisPhone)}
+      onPress={() => pick(device, isThisPhone)}
       accessibilityRole="button"
       style={[styles.row, { borderTopColor: palette.border }]}
     >
@@ -244,7 +278,10 @@ function ResultStep({ palette, session }: { palette: AppPalette; session: Troubl
   const dispatch = useAppDispatch();
   const load = useCallback(() => readResult(store, session), [session]);
   const { data, error, retry } = useAsyncData(load);
-  const where = session.device.isThisPhone ? 'this phone' : session.device.name;
+  const { isThisPhone, name } = session.device;
+  const where = isThisPhone ? 'this phone' : name;
+  const profiles = useAppSelector((state) => state.piholeUi.profiles);
+  const tested = profiles.find((p) => p.id === session.server.profileId);
 
   if (!data) {
     return (
@@ -261,7 +298,7 @@ function ResultStep({ palette, session }: { palette: AppPalette; session: Troubl
   const { suspects, queryCount, complete, baselineMs } = data;
   const summary =
     queryCount === 0
-      ? `This server saw nothing from ${where} during the test, so it can't say what was blocked.`
+      ? `This server saw nothing from ${where} during the test. ${explainNoQueries(isThisPhone)}`
       : suspects.length === 0
       ? `Nothing was blocked for ${where} during the test. The problem may have another cause.`
       : 'Any of these may be worth a look. New ones come first. To try one, allow it on the Rules tab and test again.';
@@ -277,6 +314,12 @@ function ResultStep({ palette, session }: { palette: AppPalette; session: Troubl
           {queryCount === 1 ? 'query' : 'queries'}
         </Text>
         <Text style={[styles.body, { color: palette.textMuted }]}>{summary}</Text>
+        {tested && profiles.length > 1 && (
+          <Text style={[styles.body, { color: palette.textMuted }]}>
+            Only {tested.label} was checked. If {where} uses your other servers too, one of them may have blocked
+            something else.
+          </Text>
+        )}
         {!complete && (
           <Text style={[styles.body, { color: palette.textMuted }]}>
             There were too many queries to read them all, so the start of the test is missing. A shorter test helps.

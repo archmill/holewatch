@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { PhoneNetwork } from './phoneNetwork';
-import { checkSetup, type SetupFacts } from './troubleshootChecks';
+import { checkSetup, describeProblem, type SetupFacts, type SetupProblem } from './troubleshootChecks';
 
 const settings = { logsQueries: true, logsDomains: true, logsDevices: true, clockOffsetMs: 0 };
 const phone: PhoneNetwork = {
@@ -54,4 +54,11 @@ test('a Private DNS server or another DNS server can bypass this one', () => {
 test('says nothing about DNS servers it cannot compare', () => {
   assert.deepEqual(codes({ phone: undefined }), []);
   assert.deepEqual(codes({ serverUrls: ['http://pi.hole'], phone: { ...phone, dnsServers: ['192.0.2.1'] } }), []);
+});
+
+test('a warning names the servers it is about', () => {
+  const privateDns: SetupProblem = { code: 'private-dns', stops: false, hostname: 'dns.example.com' };
+  assert.match(describeProblem(privateDns), /dns\.example\.com/);
+  const otherDns: SetupProblem = { code: 'other-dns', stops: false, servers: ['192.0.2.1', '192.0.2.2'] };
+  assert.match(describeProblem(otherDns), /192\.0\.2\.1, 192\.0\.2\.2/);
 });

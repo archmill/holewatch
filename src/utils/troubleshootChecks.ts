@@ -48,3 +48,30 @@ export function checkSetup({ settings, blockingEnabled, deviceSeen, phone, serve
   }
   return problems;
 }
+
+/** A problem in words, with what to do about it. */
+export function describeProblem(problem: SetupProblem): string {
+  switch (problem.code) {
+    case 'log-off':
+      return "The query log is off on this server. Turn it on in the server's settings, then try again.";
+    case 'domains-hidden':
+      return 'This server hides domain names in its query log. Change its privacy setting, then try again.';
+    case 'devices-hidden':
+      return 'This server hides which device made a query. Change its privacy setting, then try again.';
+    case 'blocking-paused':
+      return "Blocking is paused on this server, so nothing gets blocked during a test. If the problem is still there, this server's blocking probably isn't the cause. Otherwise, resume blocking first.";
+    case 'not-seen':
+      return "This server hasn't seen this phone. The phone may use another DNS server, or reach this one through a VPN or router that hides its address.";
+    case 'private-dns':
+      return `Private DNS is set to ${problem.hostname} on this phone. Unless that's this server, it won't see what the phone looks up. You can turn Private DNS off in Android's network settings.`;
+    case 'other-dns':
+      return `This phone also uses a DNS server that isn't saved in HoleWatch: ${problem.servers.join(', ')}. What it looks up there may be missing from the test. If that's your router, it may pass lookups on under its own name.`;
+  }
+}
+
+/** Why a test may have found nothing at all, and what to check. */
+export function explainNoQueries(isThisPhone: boolean): string {
+  return isThisPhone
+    ? "Private DNS, a VPN or another DNS server on this phone can cause that. So can answers the phone still remembers: turn Wi-Fi off and on, then test again."
+    : 'The device may use a VPN or another DNS server, or still remember earlier answers. Restart it, then test again.';
+}

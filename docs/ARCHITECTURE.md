@@ -71,7 +71,7 @@ A test only reads. It records when it started and stopped, then reads that part 
 - `src/servers/troubleshoot.ts` runs a test: read the setup, start, and read the result.
 - `src/store/troubleshootSlice.ts` holds the test. It's saved on the phone, because Android may close the app during one; the queries aren't.
 - `getDeviceQueries`, `getLogSettings` and `getDevices` are the per-server reads, in each server's `capture.ts`, `devices.ts` and `api.ts`.
-- `src/utils/troubleshoot.ts` ranks the blocked domains, and `troubleshootChecks.ts` says what could spoil a test.
+- `src/utils/troubleshoot.ts` ranks the blocked domains, and `troubleshootChecks.ts` says what could spoil a test. Some problems stop it, such as a query log that's off; the others are shown first, and the user can start anyway.
 
 The phone's clock is corrected to the server's with the `Date` header of its response.
 
