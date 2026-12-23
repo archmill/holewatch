@@ -14,6 +14,7 @@ import { RulesScreen } from './src/screens/RulesScreen';
 import { deleteProfileSecret, getProfileSecret, setProfileSecret } from './src/services/secretStore';
 import { store, useAppDispatch, useAppSelector } from './src/store';
 import { CHANGES_STORAGE_KEY, changesLoaded } from './src/store/changeLogSlice';
+import { parseStoredSession, sessionLoaded, TROUBLESHOOT_STORAGE_KEY } from './src/store/troubleshootSlice';
 import { parseStoredChanges } from './src/utils/changeLog';
 import { getErrorMessage } from './src/api/errors';
 import { useServerQueryOptions } from './src/hooks/useServerQueryOptions';
@@ -71,9 +72,11 @@ function HoleWatchShell() {
       AsyncStorage.getItem(LEGACY_PROFILE_STORAGE_KEY).catch(() => null),
       AsyncStorage.getItem(THEME_STORAGE_KEY).catch(() => null),
       AsyncStorage.getItem(CHANGES_STORAGE_KEY).catch(() => null),
-    ]).then(async ([rawProfiles, rawLegacy, rawTheme, rawChanges]) => {
+      AsyncStorage.getItem(TROUBLESHOOT_STORAGE_KEY).catch(() => null),
+    ]).then(async ([rawProfiles, rawLegacy, rawTheme, rawChanges, rawTest]) => {
       if (!mounted) return;
       dispatch(changesLoaded(parseStoredChanges(rawChanges)));
+      dispatch(sessionLoaded(parseStoredSession(rawTest)));
       hadLegacyProfile.current = rawLegacy !== null;
       let saved: SavedProfile[] | undefined;
       let activeId: string | undefined;
@@ -176,6 +179,19 @@ function HoleWatchShell() {
         // ignore storage failures
       });
   }, [changes, changesReady]);
+
+  // A Troubleshoot test has to outlive the app: Android may close it during one.
+  const test = useAppSelector((state) => state.troubleshoot.session);
+  const testReady = useAppSelector((state) => state.troubleshoot.loaded);
+  const testQueue = useRef<Promise<void>>(Promise.resolve());
+  useEffect(() => {
+    if (!testReady) return;
+    testQueue.current = testQueue.current
+      .then(() => AsyncStorage.setItem(TROUBLESHOOT_STORAGE_KEY, JSON.stringify(test)))
+      .catch(() => {
+        // ignore storage failures
+      });
+  }, [test, testReady]);
 
   useEffect(() => {
     if (!actionBanner) return;

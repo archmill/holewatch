@@ -5,6 +5,7 @@ import changeLogReducer from './changeLogSlice';
 import { listenerMiddleware } from './listeners';
 import piholeUiReducer from './piholeSlice';
 import sessionReducer from './sessionSlice';
+import troubleshootReducer from './troubleshootSlice';
 
 export function createAppStore() {
   return configureStore({
@@ -12,6 +13,7 @@ export function createAppStore() {
       piholeUi: piholeUiReducer,
       session: sessionReducer,
       changeLog: changeLogReducer,
+      troubleshoot: troubleshootReducer,
       [piholeApi.reducerPath]: piholeApi.reducer,
       [adguardApi.reducerPath]: adguardApi.reducer,
     },

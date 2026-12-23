@@ -13,11 +13,13 @@ import type {
 import { selectActiveProfile, type StateWithUi } from '../../store/piholeSlice';
 import type { ServerArgs } from '../baseQuery';
 import { clockOffset, type DeviceQueries, type LogSettings } from '../capture';
+import type { NetworkDevice } from '../../utils/devices';
 import { blockingTag, domainListTag, domainTag } from '../tags';
 import type { AddDomainRuleArgs, ChangeRequest, DeviceQueriesArgs, OnServer, RuleChange, SetBlockingArgs } from '../types';
 import { adguardBaseQuery } from './baseQuery';
 import { readDeviceQueries } from './capture';
-import type { FilterStatusDto, QueryLogConfigDto, QueryLogDto, StatsDto, StatusDto } from './dtos';
+import { toDevices } from './devices';
+import type { ClientsDto, FilterStatusDto, QueryLogConfigDto, QueryLogDto, StatsDto, StatusDto } from './dtos';
 import {
   toBlockingState,
   toHistory,
@@ -139,6 +141,23 @@ export const adguardApi = createApi({
         logsDevices: !dto.anonymize_client_ip,
         clockOffsetMs: clockOffset(meta?.response?.headers.get('date')),
       }),
+      keepUnusedDataFor: 0,
+    }),
+
+    /** Every device that has asked something, most recently active first. */
+    getDevices: build.query<NetworkDevice[], OnServer | void>({
+      queryFn: async (arg, _api, _extra, fetchWithBQ) => {
+        const profileId = arg?.profileId;
+        const [stats, log, clients] = await Promise.all([
+          fetchWithBQ({ url: '/stats', profileId }),
+          fetchWithBQ({ url: '/querylog', params: { limit: 1000, offset: 0 }, profileId }),
+          fetchWithBQ({ url: '/clients', profileId }),
+        ]);
+        if (stats.error) return { error: stats.error };
+        if (log.error) return { error: log.error };
+        if (clients.error) return { error: clients.error };
+        return { data: toDevices(stats.data as StatsDto, log.data as QueryLogDto, clients.data as ClientsDto) };
+      },
       keepUnusedDataFor: 0,
     }),
 

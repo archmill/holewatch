@@ -106,6 +106,30 @@ for (const { image, start } of SERVERS) {
       assert.ok(earlier.queries.every((q) => q.timestamp < from));
     });
 
+    test('lists the devices that use the server, by name when it has one', async () => {
+      const [first, second] = server.devices;
+      await first.lookup(ALLOWED);
+      await second.lookup(ALLOWED);
+      if (server.serverType === 'adguard') {
+        const saved = await server.request('/control/clients/add', {
+          body: { name: 'E2E tablet', ids: [first.ip], use_global_settings: true, use_global_blocked_services: true },
+        });
+        assert.equal(saved.status, 200);
+      }
+      const devices = await eventually('both devices in the list', async () => {
+        const list = await onServer(store, id, (s) => s.getDevices());
+        const known = new Set(list.flatMap((d) => d.addresses));
+        return known.has(first.ip) && known.has(second.ip) && list;
+      });
+      const found = devices.find((d) => d.addresses.includes(first.ip));
+      if (server.serverType === 'adguard') {
+        assert.equal(found?.name, 'E2E tablet');
+        assert.ok(found?.lastQueryAt);
+        await server.request('/control/clients/delete', { body: { name: 'E2E tablet' } });
+      }
+      assert.equal(devices.filter((d) => d.addresses.includes(first.ip)).length, 1);
+    });
+
     test('adds an allow rule, deletes it again and logs both', async () => {
       await resolves(BLOCKED, BLOCKED_ANSWER);
 

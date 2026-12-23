@@ -10,14 +10,17 @@ import type {
   TopDomainItem,
 } from '../../types/models';
 import { clockOffset, type DeviceQueries, type LogSettings } from '../capture';
+import type { NetworkDevice } from '../../utils/devices';
 import { blockingTag, domainListTag, domainTag } from '../tags';
 import type { AddDomainRuleArgs, ChangeRequest, DeviceQueriesArgs, OnServer, RuleChange, SetBlockingArgs } from '../types';
 import { piholeBaseQuery } from './baseQuery';
 import { readDeviceQueries } from './capture';
+import { toDevices } from './devices';
 import type {
   BlockingDto,
   DomainsDto,
   HistoryDto,
+  NetworkDevicesDto,
   PrivacyLevelDto,
   QueriesDto,
   SummaryDto,
@@ -96,6 +99,21 @@ export const piholeApi = createApi({
           logsDevices: level < 2,
           clockOffsetMs: clockOffset(meta?.response?.headers.get('date')),
         };
+      },
+      keepUnusedDataFor: 0,
+    }),
+
+    /** Every device that has asked something, most recently active first. */
+    getDevices: build.query<NetworkDevice[], OnServer | void>({
+      queryFn: async (arg, _api, _extra, fetchWithBQ) => {
+        const profileId = arg?.profileId;
+        const [devices, clients] = await Promise.all([
+          fetchWithBQ({ url: '/network/devices', params: { max_devices: 500, max_addresses: 20 }, profileId }),
+          fetchWithBQ({ url: '/stats/top_clients', params: { count: 500 }, profileId }),
+        ]);
+        if (devices.error) return { error: devices.error };
+        if (clients.error) return { error: clients.error };
+        return { data: toDevices(devices.data as NetworkDevicesDto, clients.data as TopClientsDto) };
       },
       keepUnusedDataFor: 0,
     }),

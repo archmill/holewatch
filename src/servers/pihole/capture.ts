@@ -11,12 +11,16 @@ import { toQueryLogEntry } from './mappers';
 
 export const PAGE_LENGTH = 1000;
 
+/** Pi-hole keeps the last day in memory, which is all it searches. */
+const SEARCHED_MS = 24 * 3_600_000;
+
 export async function readDeviceQueries(
   readPage: ReadPage,
-  { addresses, from, until }: DeviceQueriesRequest
+  { addresses, from, until }: DeviceQueriesRequest,
+  now = Date.now()
 ): Promise<{ data: DeviceQueries } | { error: FetchBaseQueryError }> {
   const queries: QueryLogEntry[] = [];
-  let coveredFrom = from;
+  let coveredFrom = Math.max(from, now - SEARCHED_MS);
 
   for (const address of addresses) {
     let cursor: number | undefined;

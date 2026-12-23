@@ -23,6 +23,9 @@ const CLIENTS = [
   { ip: '192.168.1.70', name: 'nas', weight: 5 },
 ];
 
+/** Every device that has asked something in the last day. */
+export const CLIENT_NAMES = CLIENTS.map(({ name }) => name);
+
 const ALLOWED_DOMAINS = [
   { domain: 'api.example-music.com', weight: 16 },
   { domain: 'video.example-stream.net', weight: 14 },

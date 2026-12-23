@@ -121,7 +121,7 @@ function piholeLog(count: number, sent: Params[] = []) {
 test('Pi-hole: filters on the server and pages with the first cursor', async () => {
   const sent: Params[] = [];
   const request = { addresses: [PHONE], from: NOW - 86_400_000, until: NOW };
-  const result = await data(readPihole(piholeLog(PAGE_LENGTH + 5, sent), request));
+  const result = await data(readPihole(piholeLog(PAGE_LENGTH + 5, sent), request, NOW));
   assert.equal(result.queries.length, PAGE_LENGTH + 5);
   assert.equal(result.coveredFrom, request.from);
   const filter = { client_ip: PHONE, from: request.from / 1000, until: NOW / 1000, length: PAGE_LENGTH };
@@ -133,17 +133,23 @@ test('Pi-hole: filters on the server and pages with the first cursor', async () 
 
 test('Pi-hole: reads every address of the device', async () => {
   const addresses = [PHONE, '2001:db8::1'];
-  const result = await data(readPihole(piholeLog(2), { addresses, from: 0, until: NOW }));
+  const result = await data(readPihole(piholeLog(2), { addresses, from: 0, until: NOW }, NOW));
   assert.deepEqual([...new Set(result.queries.map((q) => q.clientIp))], addresses);
 });
 
 test('Pi-hole: stops at the page limit and says how far back it got', async () => {
   const sent: Params[] = [];
   const result = await data(
-    readPihole(piholeLog(PAGE_LENGTH * (MAX_PAGES + 2), sent), { addresses: [PHONE], from: 0, until: NOW })
+    readPihole(piholeLog(PAGE_LENGTH * (MAX_PAGES + 2), sent), { addresses: [PHONE], from: 0, until: NOW }, NOW)
   );
   assert.equal(sent.length, MAX_PAGES);
   assert.equal(result.coveredFrom, NOW - (PAGE_LENGTH * MAX_PAGES - 1) * 1000);
+});
+
+test('Pi-hole: only the last day is searched, and the result says so', async () => {
+  const request = { addresses: [PHONE], from: NOW - 2 * 86_400_000, until: NOW };
+  const result = await data(readPihole(piholeLog(2), request, NOW));
+  assert.equal(result.coveredFrom, NOW - 86_400_000);
 });
 
 test('a failed page fails the read instead of passing for "no queries"', async () => {

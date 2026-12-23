@@ -25,6 +25,7 @@ export const serverEndpoints = {
     testConnection: piholeApi.endpoints.testConnection,
     getDeviceQueries: piholeApi.endpoints.getDeviceQueries,
     getLogSettings: piholeApi.endpoints.getLogSettings,
+    getDevices: piholeApi.endpoints.getDevices,
   },
   adguard: {
     getSummary: adguardApi.endpoints.getSummary,
@@ -40,5 +41,6 @@ export const serverEndpoints = {
     testConnection: adguardApi.endpoints.testConnection,
     getDeviceQueries: adguardApi.endpoints.getDeviceQueries,
     getLogSettings: adguardApi.endpoints.getLogSettings,
+    getDevices: adguardApi.endpoints.getDevices,
   },
 } satisfies Record<ServerType, Record<SharedEndpointName, unknown>>;

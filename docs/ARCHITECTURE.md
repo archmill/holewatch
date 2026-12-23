@@ -63,6 +63,17 @@ Undo (`src/servers/undo.ts`) reads the server first. It refuses if the rule or t
 
 A new endpoint that changes a server has to be added to the listener.
 
+## Troubleshoot
+
+A test only reads. It records when it started and stopped, then reads that part of the server's query log afterwards, so nothing has to run while the user is in another app.
+
+- `src/servers/troubleshoot.ts` runs a test: read the setup, start, and read the result.
+- `src/store/troubleshootSlice.ts` holds the test. It's saved on the phone, because Android may close the app during one; the queries aren't.
+- `getDeviceQueries`, `getLogSettings` and `getDevices` are the per-server reads, in each server's `capture.ts`, `devices.ts` and `api.ts`.
+- `src/utils/troubleshoot.ts` ranks the blocked domains, and `troubleshootChecks.ts` says what could spoil a test.
+
+The phone's clock is corrected to the server's with the `Date` header of its response.
+
 ## Saved servers and passwords
 
 Server profiles are saved in AsyncStorage without their passwords. Passwords go to the iOS Keychain or Android Keystore through `expo-secure-store` (`src/services/secretStore.ts`) and are loaded into memory when the app starts. Pi-hole session ids are kept in memory only (`sessionSlice`).
