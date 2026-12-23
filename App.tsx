@@ -11,6 +11,7 @@ import { ConnectionScreen } from './src/screens/ConnectionScreen';
 import { OverviewScreen } from './src/screens/OverviewScreen';
 import { QueryLogScreen } from './src/screens/QueryLogScreen';
 import { RulesScreen } from './src/screens/RulesScreen';
+import { TroubleshootScreen } from './src/screens/TroubleshootScreen';
 import { deleteProfileSecret, getProfileSecret, setProfileSecret } from './src/services/secretStore';
 import { store, useAppDispatch, useAppSelector } from './src/store';
 import { CHANGES_STORAGE_KEY, changesLoaded } from './src/store/changeLogSlice';
@@ -183,6 +184,7 @@ function HoleWatchShell() {
   // A Troubleshoot test has to outlive the app: Android may close it during one.
   const test = useAppSelector((state) => state.troubleshoot.session);
   const testReady = useAppSelector((state) => state.troubleshoot.loaded);
+  const troubleshooting = useAppSelector((state) => state.troubleshoot.open);
   const testQueue = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => {
     if (!testReady) return;
@@ -290,6 +292,8 @@ function HoleWatchShell() {
               </Pressable>
             </View>
           </View>
+        ) : activeTab === 'overview' && troubleshooting ? (
+          <TroubleshootScreen palette={palette} />
         ) : activeTab === 'overview' ? (
           <OverviewScreen palette={palette} />
         ) : activeTab === 'queries' ? (

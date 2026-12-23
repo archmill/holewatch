@@ -4,6 +4,7 @@ import type { SavedProfile } from '../types/models';
 import { deleteProfile, hydrateState, saveProfile } from './piholeSlice';
 import reducer, {
   parseStoredSession,
+  screenToggled,
   sessionLoaded,
   testClosed,
   testStarted,
@@ -31,8 +32,16 @@ const running = reducer(reducer(undefined, sessionLoaded(null)), testStarted(ses
 
 test('a test survives being stored and read back', () => {
   const restored = reducer(undefined, sessionLoaded(parseStoredSession(JSON.stringify(session))));
-  assert.deepEqual(restored, { session, loaded: true });
+  assert.deepEqual(restored, { session, loaded: true, open: true });
   assert.deepEqual(reducer(restored, hydrateState({ profiles: [profile] })).session, session);
+});
+
+test('the screen reopens after a restart only for a running test', () => {
+  assert.equal(reducer(undefined, sessionLoaded(null)).open, false);
+  assert.equal(reducer(undefined, sessionLoaded({ ...session, stoppedAt: 2000 })).open, false);
+  const left = reducer(reducer(running, screenToggled(true)), screenToggled(false));
+  assert.equal(left.open, false);
+  assert.deepEqual(left.session, session);
 });
 
 test('unusable storage gives no test, not an error', () => {

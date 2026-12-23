@@ -31,6 +31,12 @@ export interface CaptureAnalysis {
   queryCount: number;
 }
 
+/** What's known about a suspect, in words. */
+export function describeSuspect({ blockedCount, blockedBefore }: Suspect): string {
+  const times = blockedCount === 1 ? 'Blocked once' : `Blocked ${blockedCount} times`;
+  return `${times} · ${blockedBefore ? 'also blocked the day before' : 'not blocked the day before'}`;
+}
+
 /** `Example.com.` and `example.com` are the same name. */
 function normalizeDomain(domain: string): string {
   return domain.toLowerCase().replace(/\.$/, '');

@@ -23,9 +23,11 @@ export interface TroubleshootState {
   session: TroubleshootSession | null;
   /** True once the stored session has been read; nothing is written back before that. */
   loaded: boolean;
+  /** Whether the Troubleshoot screen is showing, in place of Overview. */
+  open: boolean;
 }
 
-const initialState: TroubleshootState = { session: null, loaded: false };
+const initialState: TroubleshootState = { session: null, loaded: false, open: false };
 
 /** The stored session, or null if there's none or it can't be used. */
 export function parseStoredSession(raw: string | null): TroubleshootSession | null {
@@ -51,6 +53,8 @@ export const troubleshootSlice = createSlice({
     sessionLoaded(state, action: PayloadAction<TroubleshootSession | null>) {
       state.session ??= action.payload;
       state.loaded = true;
+      // Coming back to a running test, the user wants to finish it.
+      if (state.session?.stoppedAt === null) state.open = true;
     },
     testStarted(state, action: PayloadAction<TroubleshootSession>) {
       state.session = action.payload;
@@ -60,6 +64,10 @@ export const troubleshootSlice = createSlice({
     },
     testClosed(state) {
       state.session = null;
+    },
+    /** Leaving the screen keeps the test. */
+    screenToggled(state, action: PayloadAction<boolean>) {
+      state.open = action.payload;
     },
   },
   extraReducers: (builder) => {
@@ -80,5 +88,5 @@ export const troubleshootSlice = createSlice({
   },
 });
 
-export const { sessionLoaded, testStarted, testStopped, testClosed } = troubleshootSlice.actions;
+export const { sessionLoaded, testStarted, testStopped, testClosed, screenToggled } = troubleshootSlice.actions;
 export default troubleshootSlice.reducer;

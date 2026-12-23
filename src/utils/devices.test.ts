@@ -4,7 +4,7 @@ import { toDevices as fromAdguard } from '../servers/adguard/devices';
 import type { ClientsDto, QueryLogDto, StatsDto } from '../servers/adguard/dtos';
 import { toDevices as fromPihole } from '../servers/pihole/devices';
 import type { NetworkDevicesDto } from '../servers/pihole/dtos';
-import { findPhone, normalizeAddress, type NetworkDevice } from './devices';
+import { describeLastQuery, findPhone, normalizeAddress, type NetworkDevice } from './devices';
 
 test('writes an address the way servers log it', () => {
   const cases = {
@@ -95,4 +95,16 @@ test('finds this phone among the devices, and joins its addresses', () => {
     seen: false,
     others: [tv],
   });
+});
+
+test('says when a device was last active', () => {
+  const now = 1_800_000_000_000;
+  const ago = (minutes: number) => describeLastQuery(now - minutes * 60_000, now);
+  assert.equal(describeLastQuery(null, now), 'Last use unknown');
+  // The clocks are only roughly aligned, so a time just ahead still means now.
+  assert.equal(ago(-0.05), 'Active just now');
+  assert.equal(ago(5), 'Active 5 min ago');
+  assert.equal(ago(119), 'Active 1 h ago');
+  assert.equal(ago(24 * 60), 'Active 1 day ago');
+  assert.equal(ago(72 * 60), 'Active 3 days ago');
 });

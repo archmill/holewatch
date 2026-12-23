@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { QueryLogEntry, QueryOutcome } from '../types/models';
-import { analyzeCapture, BASELINE_MS } from './troubleshoot';
+import { analyzeCapture, BASELINE_MS, describeSuspect } from './troubleshoot';
 
 const START = 1_800_000_000_000;
 const window = { start: START, stop: START + 60_000 };
@@ -99,4 +99,13 @@ test('counts every query in the test, so a silent device can be told apart', () 
   assert.equal(analyzeCapture([query('a.example', -1000)], window).queryCount, 0);
   const quiet = analyzeCapture([query('a.example', 1000, 'permitted'), query('b.example', 2000, 'cached')], window);
   assert.deepEqual(quiet, { suspects: [], queryCount: 2 });
+});
+
+test('describes a suspect without calling it the cause', () => {
+  const suspect = { domain: 'a.example', blockedCount: 1, blockedBefore: false, lastBlockedAt: START };
+  assert.equal(describeSuspect(suspect), 'Blocked once · not blocked the day before');
+  assert.equal(
+    describeSuspect({ ...suspect, blockedCount: 3, blockedBefore: true }),
+    'Blocked 3 times · also blocked the day before'
+  );
 });

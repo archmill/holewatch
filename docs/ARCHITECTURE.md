@@ -67,6 +67,7 @@ A new endpoint that changes a server has to be added to the listener.
 
 A test only reads. It records when it started and stopped, then reads that part of the server's query log afterwards, so nothing has to run while the user is in another app.
 
+- `src/screens/TroubleshootScreen.tsx` is the test on screen: pick a device, reproduce the problem, see what was blocked. It opens from a card on Overview and takes its place.
 - `src/servers/troubleshoot.ts` runs a test: read the setup, start, and read the result.
 - `src/store/troubleshootSlice.ts` holds the test. It's saved on the phone, because Android may close the app during one; the queries aren't.
 - `getDeviceQueries`, `getLogSettings` and `getDevices` are the per-server reads, in each server's `capture.ts`, `devices.ts` and `api.ts`.

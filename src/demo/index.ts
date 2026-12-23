@@ -6,7 +6,7 @@
  * Changes made to them last until the app is closed.
  */
 import type { SavedProfile } from '../types/models';
-import { createFakeServers, PASSWORD, USERNAME } from './fakeServers.mjs';
+import { BROKEN_SITE_CLIENT, createFakeServers, PASSWORD, USERNAME } from './fakeServers.mjs';
 
 /** `.invalid` is reserved and never resolves, so a request to it can't reach anything. */
 export const DEMO_BASE_URL = 'http://demo.holewatch.invalid';
@@ -37,6 +37,14 @@ export const DEMO_PROFILES: SavedProfile[] = [
 
 export function isDemoServer(server: { baseUrl: string }): boolean {
   return server.baseUrl === DEMO_BASE_URL;
+}
+
+/** The demo network can't see the real phone, so one of its devices stands in for it. */
+export const DEMO_PHONE_ADDRESSES = [BROKEN_SITE_CLIENT.ip];
+
+/** Has that device open a made-up shop that a blocklist breaks, to try Troubleshoot with. */
+export async function openBrokenDemoSite(): Promise<void> {
+  await serverFetch(`${DEMO_BASE_URL}/demo/broken-site`, { method: 'POST' });
 }
 
 let fakeServers: ReturnType<typeof createFakeServers> | undefined;
