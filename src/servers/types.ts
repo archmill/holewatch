@@ -103,7 +103,8 @@ export type SharedEndpointName =
   | 'deleteDomain'
   | 'testConnection'
   | 'getDeviceQueries'
-  | 'getLogSettings';
+  | 'getLogSettings'
+  | 'getDevices';
 
 /** How many recent queries the app loads (shared so screens reuse one cache entry). */
 export const RECENT_QUERIES_LENGTH = 100;

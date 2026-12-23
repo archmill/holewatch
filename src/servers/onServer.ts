@@ -2,6 +2,7 @@ import type { AppStore } from '../store/createStore';
 import { selectActiveProfile } from '../store/piholeSlice';
 import { selectSession, sessionCleared } from '../store/sessionSlice';
 import type { BlockingState, DomainRule } from '../types/models';
+import type { NetworkDevice } from '../utils/devices';
 import { adguardApi } from './adguard/api';
 import type { DeviceQueries, DeviceQueriesRequest, LogSettings } from './capture';
 import { serverEndpoints } from './endpoints';
@@ -17,6 +18,8 @@ export interface ServerClient {
   deleteDomain(rule: DomainRule & Pick<ChangeRequest, 'source'>): Promise<void>;
   getBlocking(): Promise<BlockingState>;
   getLogSettings(): Promise<LogSettings>;
+  /** Every device that has used the server, most recently active first. */
+  getDevices(): Promise<NetworkDevice[]>;
   getDeviceQueries(request: DeviceQueriesRequest): Promise<DeviceQueries>;
   setBlocking(change: Omit<SetBlockingArgs, 'profileId'>): Promise<BlockingState>;
 }
@@ -57,6 +60,8 @@ function createClient(store: AppStore, profileId: string): ServerClient {
       answered(await store.dispatch(endpoints.getBlocking.initiate({ profileId }, FRESH)).unwrap()),
     getLogSettings: async () =>
       answered(await store.dispatch(endpoints.getLogSettings.initiate({ profileId }, FRESH)).unwrap()),
+    getDevices: async () =>
+      answered(await store.dispatch(endpoints.getDevices.initiate({ profileId }, FRESH)).unwrap()),
     getDeviceQueries: async (request) =>
       answered(await store.dispatch(endpoints.getDeviceQueries.initiate({ ...request, profileId }, FRESH)).unwrap()),
     addDomain: async (rule) => {

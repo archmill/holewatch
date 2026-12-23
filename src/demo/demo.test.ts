@@ -4,8 +4,10 @@ import { serverEndpoints } from '../servers/endpoints';
 import { onServer } from '../servers/onServer';
 import { createAppStore } from '../store/createStore';
 import { saveProfile, selectProfile } from '../store/piholeSlice';
-import { analyzeCapture, BASELINE_MS } from '../utils/troubleshoot';
-import { BROKEN_SITE_CLIENT } from './fakeServers.mjs';
+import { readResult, readSetup, startTest } from '../servers/troubleshoot';
+import { testStopped } from '../store/troubleshootSlice';
+import { BASELINE_MS } from '../utils/troubleshoot';
+import { BROKEN_SITE_CLIENT, CLIENT_NAMES } from './fakeServers.mjs';
 import { DEMO_BASE_URL, DEMO_PROFILES, serverFetch } from './index';
 
 const store = createAppStore();
@@ -53,24 +55,26 @@ for (const profile of DEMO_PROFILES) {
   });
 }
 
-test('the broken site gives the same suspects on both servers, new ones first', async () => {
-  const start = Date.now() - 1000;
-  await serverFetch(`${DEMO_BASE_URL}/demo/broken-site`, { method: 'POST' });
-  const window = { start, stop: Date.now() };
+test('a test of the broken site gives the same suspects on both servers, new ones first', async () => {
   for (const profile of DEMO_PROFILES) {
-    const { settings, capture } = await onServer(store, profile.id, async (server) => ({
-      settings: await server.getLogSettings(),
-      capture: await server.getDeviceQueries({
-        addresses: [BROKEN_SITE_CLIENT.ip],
-        from: start - BASELINE_MS,
-        until: window.stop,
-      }),
-    }));
+    const { settings, blocking, devices } = await readSetup(store, profile.id);
     assert.deepEqual(settings, { logsQueries: true, logsDomains: true, logsDevices: true, clockOffsetMs: 0 });
-    assert.equal(capture.coveredFrom, start - BASELINE_MS);
-    const { suspects } = analyzeCapture(capture.queries, window);
+    assert.equal(typeof blocking.enabled, 'boolean');
+    const names = devices.map((d) => d.name);
+    // Pi-hole also remembers the tablet that went quiet days ago.
+    for (const name of CLIENT_NAMES) assert.ok(names.includes(name), `${profile.label}: ${name}`);
+  }
+
+  const { ip, name } = BROKEN_SITE_CLIENT;
+  const now = Date.now();
+  await serverFetch(`${DEMO_BASE_URL}/demo/broken-site`, { method: 'POST' });
+  for (const profile of DEMO_PROFILES) {
+    const { settings } = await readSetup(store, profile.id);
+    startTest(store, profile.id, { name, addresses: [ip], isThisPhone: false }, settings, now);
+    store.dispatch(testStopped(Date.now()));
+    const result = await readResult(store, store.getState().troubleshoot.session!);
     assert.deepEqual(
-      suspects.map((s) => [s.domain, s.blockedCount, s.blockedBefore]),
+      result.suspects.map((s) => [s.domain, s.blockedCount, s.blockedBefore]),
       [
         ['checkout.example-shop-pay.com', 2, false],
         ['images.example-shop-cdn.net', 1, false],
@@ -78,6 +82,8 @@ test('the broken site gives the same suspects on both servers, new ones first', 
       ],
       profile.label
     );
+    assert.equal(result.complete, true);
+    assert.ok(result.baselineMs > BASELINE_MS - 60_000);
   }
   assert.deepEqual(sent, []);
 });

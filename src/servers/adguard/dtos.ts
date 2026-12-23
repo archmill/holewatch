@@ -101,5 +101,7 @@ export interface FilterStatusDto {
 
 /** `GET /control/clients`. There's no last-seen time; the query log has that. */
 export interface ClientsDto {
-  auto_clients: Array<{ ip: string; name: string; source: string }>;
+  auto_clients: Array<{ ip: string; name: string; source: string }> | null;
+  /** Clients saved by the user. `ids` can hold addresses, MAC addresses, ranges and client ids. */
+  clients?: Array<{ name: string; ids: string[] | null }> | null;
 }
