@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { getErrorMessage } from '../api/errors';
 import { QueryStatus } from '../components/QueryStatus';
 import { TrafficChart } from '../components/TrafficChart';
+import { TroubleshootCard } from '../components/TroubleshootCard';
 import { useServerQueryOptions } from '../hooks/useServerQueryOptions';
 import { RECENT_QUERIES_LENGTH, useServerHooks } from '../servers';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
@@ -164,6 +165,8 @@ export function OverviewScreen({ palette }: OverviewScreenProps) {
           )}
         </View>
       </View>
+
+      <TroubleshootCard palette={palette} />
 
       {/* 2x2 KPI Grid */}
       <View style={styles.kpiGrid}>

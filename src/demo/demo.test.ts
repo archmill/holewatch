@@ -6,9 +6,10 @@ import { createAppStore } from '../store/createStore';
 import { saveProfile, selectProfile } from '../store/piholeSlice';
 import { readResult, readSetup, startTest } from '../servers/troubleshoot';
 import { testStopped } from '../store/troubleshootSlice';
+import { findPhone } from '../utils/devices';
 import { BASELINE_MS } from '../utils/troubleshoot';
-import { BROKEN_SITE_CLIENT, CLIENT_NAMES } from './fakeServers.mjs';
-import { DEMO_BASE_URL, DEMO_PROFILES, serverFetch } from './index';
+import { CLIENT_NAMES } from './fakeServers.mjs';
+import { DEMO_BASE_URL, DEMO_PHONE_ADDRESSES, DEMO_PROFILES, openBrokenDemoSite, serverFetch } from './index';
 
 const store = createAppStore();
 const realFetch = globalThis.fetch;
@@ -65,12 +66,13 @@ test('a test of the broken site gives the same suspects on both servers, new one
     for (const name of CLIENT_NAMES) assert.ok(names.includes(name), `${profile.label}: ${name}`);
   }
 
-  const { ip, name } = BROKEN_SITE_CLIENT;
   const now = Date.now();
-  await serverFetch(`${DEMO_BASE_URL}/demo/broken-site`, { method: 'POST' });
+  await openBrokenDemoSite();
   for (const profile of DEMO_PROFILES) {
-    const { settings } = await readSetup(store, profile.id);
-    startTest(store, profile.id, { name, addresses: [ip], isThisPhone: false }, settings, now);
+    const { settings, devices } = await readSetup(store, profile.id);
+    const { phone, seen } = findPhone(devices, DEMO_PHONE_ADDRESSES);
+    assert.equal(seen, true);
+    startTest(store, profile.id, { name: phone.name, addresses: phone.addresses, isThisPhone: true }, settings, now);
     store.dispatch(testStopped(Date.now()));
     const result = await readResult(store, store.getState().troubleshoot.session!);
     assert.deepEqual(

@@ -82,7 +82,7 @@ The script prints the addresses to use. In the app's **Connect** tab, add:
 
 Your phone and computer must be on the same network. Both fake servers share one port (Pi-hole answers under `/api`, AdGuard Home under `/control`). Changes you make, such as pausing blocking or adding rules, last until you stop the script. The demo is for local use only; don't expose it to the internet.
 
-To try Troubleshoot, `curl -X POST http://localhost:8080/demo/broken-site` makes the demo device `phone-1` open a made-up shop that a blocklist breaks.
+To try Troubleshoot, `curl -X POST http://localhost:8080/demo/broken-site` makes the demo device `phone-1` open a made-up shop that a blocklist breaks. In the app's own demo mode, `phone-1` stands in for this phone and the test screen has a button for it.
 
 Both are the same fake servers, in `src/demo/fakeServers.mjs`, which is also a compact reference for the two APIs the app uses.
 

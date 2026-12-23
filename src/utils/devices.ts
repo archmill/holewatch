@@ -54,6 +54,18 @@ export function sortDevices(devices: NetworkDevice[]): NetworkDevice[] {
   );
 }
 
+/** When a device last used the server, both times on the server's clock. */
+export function describeLastQuery(lastQueryAt: number | null, now: number): string {
+  if (lastQueryAt === null) return 'Last use unknown';
+  const minutes = Math.floor((now - lastQueryAt) / 60_000);
+  if (minutes < 1) return 'Active just now';
+  if (minutes < 60) return `Active ${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `Active ${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  return `Active ${days} ${days === 1 ? 'day' : 'days'} ago`;
+}
+
 export interface PhoneMatch {
   /** This phone with every address known for it, from the server and from Android. */
   phone: NetworkDevice;
