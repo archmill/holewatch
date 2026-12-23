@@ -78,6 +78,34 @@ for (const { image, start } of SERVERS) {
       fact(`${image}: devices are logged as ${addresses.join(', ')}`);
     });
 
+    test("reads one device's queries in a time window, for Troubleshoot", async () => {
+      const settings = await onServer(store, id, (s) => s.getLogSettings());
+      assert.deepEqual(settings, { logsQueries: true, logsDomains: true, logsDevices: true, clockOffsetMs: 0 });
+      const { headers } = await fetch(server.profile.baseUrl);
+      fact(`${image}: Date header ${headers.get('date') ? 'sent' : 'missing'}`);
+
+      const [first, second] = server.devices;
+      const from = Date.now();
+      await first.lookup(BLOCKED);
+      await first.lookup(ALLOWED);
+      await second.lookup(BLOCKED);
+      const read = (range: { from: number; until: number }) =>
+        onServer(store, id, (s) => s.getDeviceQueries({ addresses: [first.ip], ...range }));
+
+      const { queries, coveredFrom } = await eventually('both lookups in the window', async () => {
+        const capture = await read({ from, until: Date.now() });
+        const domains = new Set(capture.queries.map((q) => q.domain));
+        return domains.has(BLOCKED) && domains.has(ALLOWED) && capture;
+      });
+      assert.equal(coveredFrom, from);
+      assert.ok(queries.every((q) => q.clientIp === first.ip && q.timestamp >= from));
+      assert.ok(queries.filter((q) => q.domain === BLOCKED).every((q) => q.status === 'blocked'));
+      assert.ok(queries.filter((q) => q.domain === ALLOWED).every((q) => q.status !== 'blocked'));
+
+      const earlier = await read({ from: from - 3_600_000, until: from - 1 });
+      assert.ok(earlier.queries.every((q) => q.timestamp < from));
+    });
+
     test('adds an allow rule, deletes it again and logs both', async () => {
       await resolves(BLOCKED, BLOCKED_ANSWER);
 

@@ -9,10 +9,21 @@ import type {
   TopClientItem,
   TopDomainItem,
 } from '../../types/models';
+import { clockOffset, type DeviceQueries, type LogSettings } from '../capture';
 import { blockingTag, domainListTag, domainTag } from '../tags';
-import type { AddDomainRuleArgs, ChangeRequest, OnServer, RuleChange, SetBlockingArgs } from '../types';
+import type { AddDomainRuleArgs, ChangeRequest, DeviceQueriesArgs, OnServer, RuleChange, SetBlockingArgs } from '../types';
 import { piholeBaseQuery } from './baseQuery';
-import type { BlockingDto, DomainsDto, HistoryDto, QueriesDto, SummaryDto, TopClientsDto, TopDomainsDto } from './dtos';
+import { readDeviceQueries } from './capture';
+import type {
+  BlockingDto,
+  DomainsDto,
+  HistoryDto,
+  PrivacyLevelDto,
+  QueriesDto,
+  SummaryDto,
+  TopClientsDto,
+  TopDomainsDto,
+} from './dtos';
 import {
   HISTORY_BUCKETS,
   toBlockingState,
@@ -65,6 +76,28 @@ export const piholeApi = createApi({
       query: ({ length }) => ({ url: '/queries', params: { length } }),
       transformResponse: (dto: QueriesDto) => dto.queries.map(toQueryLogEntry),
       providesTags: ['Queries'],
+    }),
+
+    /** One device's queries in a time window, for Troubleshoot. Not cached: it can be large. */
+    getDeviceQueries: build.query<DeviceQueries, DeviceQueriesArgs>({
+      queryFn: ({ profileId, ...request }, _api, _extra, fetchWithBQ) =>
+        readDeviceQueries(async (params) => fetchWithBQ({ url: '/queries', params, profileId }), request),
+      keepUnusedDataFor: 0,
+    }),
+
+    /** Privacy levels: 1 hides domains, 2 also hides clients, 3 logs nothing. */
+    getLogSettings: build.query<LogSettings, OnServer | void>({
+      query: (arg) => ({ url: '/config/misc/privacylevel', profileId: arg?.profileId }),
+      transformResponse: (dto: PrivacyLevelDto, meta) => {
+        const level = dto.config.misc.privacylevel;
+        return {
+          logsQueries: level < 3,
+          logsDomains: level < 1,
+          logsDevices: level < 2,
+          clockOffsetMs: clockOffset(meta?.response?.headers.get('date')),
+        };
+      },
+      keepUnusedDataFor: 0,
     }),
 
     getBlocking: build.query<BlockingState, OnServer | void>({
