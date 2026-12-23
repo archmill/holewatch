@@ -1,4 +1,4 @@
-import type { BaseQueryFn, FetchBaseQueryError } from '@reduxjs/toolkit/query/react';
+import type { BaseQueryFn, FetchBaseQueryError, FetchBaseQueryMeta } from '@reduxjs/toolkit/query/react';
 import {
   noServerError,
   normalizeError,
@@ -35,7 +35,7 @@ function authHeaders(server: ServerTarget): Record<string, string> {
  * session: each request carries the profile's username and password. Sends
  * requests to the active profile (or `args.profileId` / `args.target`).
  */
-export const adguardBaseQuery: BaseQueryFn<ServerArgs, unknown, FetchBaseQueryError> = async (
+export const adguardBaseQuery: BaseQueryFn<ServerArgs, unknown, FetchBaseQueryError, {}, FetchBaseQueryMeta> = async (
   args,
   api,
   extraOptions

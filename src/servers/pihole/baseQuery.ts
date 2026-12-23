@@ -1,4 +1,4 @@
-import type { BaseQueryApi, BaseQueryFn, FetchBaseQueryError } from '@reduxjs/toolkit/query/react';
+import type { BaseQueryApi, BaseQueryFn, FetchBaseQueryError, FetchBaseQueryMeta } from '@reduxjs/toolkit/query/react';
 import {
   selectSession,
   sessionCleared,
@@ -117,7 +117,7 @@ async function requestOnce(
  *   `session` slice; parallel requests share a single login.
  * - On 401 (expired or revoked session) logs in again and retries once.
  */
-export const piholeBaseQuery: BaseQueryFn<ServerArgs, unknown, FetchBaseQueryError> = async (
+export const piholeBaseQuery: BaseQueryFn<ServerArgs, unknown, FetchBaseQueryError, {}, FetchBaseQueryMeta> = async (
   args,
   api,
   extraOptions

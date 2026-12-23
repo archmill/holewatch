@@ -47,6 +47,19 @@ const BLOCKED_DOMAINS = [
   { domain: 'links.example-news.com', weight: 4 },
 ];
 
+/**
+ * What `BROKEN_SITE_CLIENT` looks up when it opens a shop that a blocklist breaks.
+ * The usual tracker is among them; the shop's own two are blocked only here.
+ */
+export const BROKEN_SITE_CLIENT = CLIENTS[2];
+export const BROKEN_SITE = [
+  { domain: 'www.example-shop.com', blocked: false },
+  { domain: 'checkout.example-shop-pay.com', blocked: true },
+  { domain: 'ads.example-tracker.com', blocked: true },
+  { domain: 'checkout.example-shop-pay.com', blocked: true },
+  { domain: 'images.example-shop-cdn.net', blocked: true },
+];
+
 /** On the network, but hasn't made a DNS request for three days. */
 const SILENT_CLIENT = { ip: '192.168.1.80', name: 'old-tablet' };
 const SILENT_SINCE_MS = 3 * 24 * 3_600_000;
@@ -64,6 +77,8 @@ const LISTED_ON = {
   'smart-tv-ads.example.com': [1],
   'beacon.example-adnetwork.io': [2],
   'crash-reports.example-app.com': [2],
+  'checkout.example-shop-pay.com': [1],
+  'images.example-shop-cdn.net': [2],
 };
 /** Blocked by a deny rule instead: Pi-hole's rule 2, AdGuard Home's custom rule. */
 const DENIED_BY_RULE = 'telemetry.example-vendor.com';
@@ -154,7 +169,10 @@ function createTraffic(stepMs) {
   function addQuery(at) {
     const client = pick(CLIENTS, rand);
     const isBlocked = rand() < 0.19;
-    const domainItem = isBlocked ? pick(BLOCKED_DOMAINS, rand) : pick(ALLOWED_DOMAINS, rand);
+    record(at, client, isBlocked ? pick(BLOCKED_DOMAINS, rand) : pick(ALLOWED_DOMAINS, rand), isBlocked);
+  }
+
+  function record(at, client, domainItem, isBlocked) {
     const isCached = !isBlocked && rand() < 0.58;
     const status = isBlocked ? blockedStatus(domainItem.domain) : isCached ? 'CACHE' : 'FORWARDED';
     const replyMs = isBlocked ? 0.1 + rand() * 0.4 : isCached ? 0.2 + rand() * 0.8 : 8 + rand() * 40;
@@ -208,7 +226,12 @@ function createTraffic(stepMs) {
     }
   }
 
-  return { counts, queries, topBlocked, topAllowed, topClients, buckets, bucketMs, advance };
+  function openBrokenSite() {
+    const at = Date.now();
+    BROKEN_SITE.forEach((item, i) => record(at - BROKEN_SITE.length + i, BROKEN_SITE_CLIENT, item, item.blocked));
+  }
+
+  return { counts, queries, topBlocked, topAllowed, topClients, buckets, bucketMs, advance, openBrokenSite };
 }
 
 function topList(map, count) {
@@ -607,7 +630,8 @@ function createAdguard(traffic) {
 
 /**
  * Both fake servers over the same traffic. Pi-hole answers under /api and
- * AdGuard Home under /control.
+ * AdGuard Home under /control. `POST /demo/broken-site` makes phone-1 open a
+ * site that a blocklist breaks, to try Troubleshoot with.
  *
  * `stepMs` sets how busy the network is: a larger step means fewer queries.
  *
@@ -626,6 +650,11 @@ export function createFakeServers({ stepMs = 800 } = {}) {
   const adguard = createAdguard(traffic);
 
   return async function handle(req, url, readBody) {
+    if (url.pathname === '/demo/broken-site' && req.method === 'POST') {
+      traffic.advance();
+      traffic.openBrokenSite();
+      return [204];
+    }
     const handler = url.pathname.startsWith('/api/') ? pihole : url.pathname.startsWith('/control/') ? adguard : null;
     if (!handler) return [404, 'Not found', true];
     traffic.advance();

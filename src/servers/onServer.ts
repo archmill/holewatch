@@ -3,6 +3,7 @@ import { selectActiveProfile } from '../store/piholeSlice';
 import { selectSession, sessionCleared } from '../store/sessionSlice';
 import type { BlockingState, DomainRule } from '../types/models';
 import { adguardApi } from './adguard/api';
+import type { DeviceQueries, DeviceQueriesRequest, LogSettings } from './capture';
 import { serverEndpoints } from './endpoints';
 import { piholeApi } from './pihole/api';
 import { logoutPiholeSession } from './pihole/logout';
@@ -15,6 +16,8 @@ export interface ServerClient {
   addDomain(rule: Omit<AddDomainRuleArgs, 'profileId'>): Promise<void>;
   deleteDomain(rule: DomainRule & Pick<ChangeRequest, 'source'>): Promise<void>;
   getBlocking(): Promise<BlockingState>;
+  getLogSettings(): Promise<LogSettings>;
+  getDeviceQueries(request: DeviceQueriesRequest): Promise<DeviceQueries>;
   setBlocking(change: Omit<SetBlockingArgs, 'profileId'>): Promise<BlockingState>;
 }
 
@@ -52,6 +55,10 @@ function createClient(store: AppStore, profileId: string): ServerClient {
       answered(await store.dispatch(endpoints.getDomains.initiate({ profileId }, FRESH)).unwrap()),
     getBlocking: async () =>
       answered(await store.dispatch(endpoints.getBlocking.initiate({ profileId }, FRESH)).unwrap()),
+    getLogSettings: async () =>
+      answered(await store.dispatch(endpoints.getLogSettings.initiate({ profileId }, FRESH)).unwrap()),
+    getDeviceQueries: async (request) =>
+      answered(await store.dispatch(endpoints.getDeviceQueries.initiate({ ...request, profileId }, FRESH)).unwrap()),
     addDomain: async (rule) => {
       try {
         await store.dispatch(endpoints.addDomain.initiate({ ...rule, profileId })).unwrap();

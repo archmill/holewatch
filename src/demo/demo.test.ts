@@ -4,6 +4,8 @@ import { serverEndpoints } from '../servers/endpoints';
 import { onServer } from '../servers/onServer';
 import { createAppStore } from '../store/createStore';
 import { saveProfile, selectProfile } from '../store/piholeSlice';
+import { analyzeCapture, BASELINE_MS } from '../utils/troubleshoot';
+import { BROKEN_SITE_CLIENT } from './fakeServers.mjs';
 import { DEMO_BASE_URL, DEMO_PROFILES, serverFetch } from './index';
 
 const store = createAppStore();
@@ -50,6 +52,35 @@ for (const profile of DEMO_PROFILES) {
     assert.deepEqual(sent, []);
   });
 }
+
+test('the broken site gives the same suspects on both servers, new ones first', async () => {
+  const start = Date.now() - 1000;
+  await serverFetch(`${DEMO_BASE_URL}/demo/broken-site`, { method: 'POST' });
+  const window = { start, stop: Date.now() };
+  for (const profile of DEMO_PROFILES) {
+    const { settings, capture } = await onServer(store, profile.id, async (server) => ({
+      settings: await server.getLogSettings(),
+      capture: await server.getDeviceQueries({
+        addresses: [BROKEN_SITE_CLIENT.ip],
+        from: start - BASELINE_MS,
+        until: window.stop,
+      }),
+    }));
+    assert.deepEqual(settings, { logsQueries: true, logsDomains: true, logsDevices: true, clockOffsetMs: 0 });
+    assert.equal(capture.coveredFrom, start - BASELINE_MS);
+    const { suspects } = analyzeCapture(capture.queries, window);
+    assert.deepEqual(
+      suspects.map((s) => [s.domain, s.blockedCount, s.blockedBefore]),
+      [
+        ['checkout.example-shop-pay.com', 2, false],
+        ['images.example-shop-cdn.net', 1, false],
+        ['ads.example-tracker.com', 1, true],
+      ],
+      profile.label
+    );
+  }
+  assert.deepEqual(sent, []);
+});
 
 test('other addresses still go to the network', async () => {
   await assert.rejects(serverFetch(`${DEMO_BASE_URL}.example.com/api/auth`), /network/);

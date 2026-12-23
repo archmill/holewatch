@@ -11,6 +11,7 @@ import type {
   TopDomainItem,
 } from '../types/models';
 import type { ChangeSource } from '../utils/changeLog';
+import type { DeviceQueriesRequest } from './capture';
 
 /**
  * What every supported server must provide. Each server (src/servers/pihole,
@@ -48,6 +49,8 @@ export interface AddDomainRuleArgs extends ChangeRequest {
   enabled?: boolean;
   groups?: number[];
 }
+
+export type DeviceQueriesArgs = DeviceQueriesRequest & OnServer;
 
 export interface QueryOptions {
   skip?: boolean;
@@ -98,7 +101,9 @@ export type SharedEndpointName =
   | 'getDomains'
   | 'addDomain'
   | 'deleteDomain'
-  | 'testConnection';
+  | 'testConnection'
+  | 'getDeviceQueries'
+  | 'getLogSettings';
 
 /** How many recent queries the app loads (shared so screens reuse one cache entry). */
 export const RECENT_QUERIES_LENGTH = 100;

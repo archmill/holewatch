@@ -12,10 +12,12 @@ import type {
 } from '../../types/models';
 import { selectActiveProfile, type StateWithUi } from '../../store/piholeSlice';
 import type { ServerArgs } from '../baseQuery';
+import { clockOffset, type DeviceQueries, type LogSettings } from '../capture';
 import { blockingTag, domainListTag, domainTag } from '../tags';
-import type { AddDomainRuleArgs, ChangeRequest, OnServer, RuleChange, SetBlockingArgs } from '../types';
+import type { AddDomainRuleArgs, ChangeRequest, DeviceQueriesArgs, OnServer, RuleChange, SetBlockingArgs } from '../types';
 import { adguardBaseQuery } from './baseQuery';
-import type { FilterStatusDto, QueryLogDto, StatsDto, StatusDto } from './dtos';
+import { readDeviceQueries } from './capture';
+import type { FilterStatusDto, QueryLogConfigDto, QueryLogDto, StatsDto, StatusDto } from './dtos';
 import {
   toBlockingState,
   toHistory,
@@ -120,6 +122,24 @@ export const adguardApi = createApi({
       query: ({ length }) => ({ url: '/querylog', params: { limit: length } }),
       transformResponse: (dto: QueryLogDto) => (dto.data ?? []).map(toQueryLogEntry),
       providesTags: ['Queries'],
+    }),
+
+    /** One device's queries in a time window, for Troubleshoot. Not cached: it can be large. */
+    getDeviceQueries: build.query<DeviceQueries, DeviceQueriesArgs>({
+      queryFn: ({ profileId, ...request }, _api, _extra, fetchWithBQ) =>
+        readDeviceQueries(async (params) => fetchWithBQ({ url: '/querylog', params, profileId }), request),
+      keepUnusedDataFor: 0,
+    }),
+
+    getLogSettings: build.query<LogSettings, OnServer | void>({
+      query: (arg) => ({ url: '/querylog/config', profileId: arg?.profileId }),
+      transformResponse: (dto: QueryLogConfigDto, meta) => ({
+        logsQueries: dto.enabled,
+        logsDomains: true,
+        logsDevices: !dto.anonymize_client_ip,
+        clockOffsetMs: clockOffset(meta?.response?.headers.get('date')),
+      }),
+      keepUnusedDataFor: 0,
     }),
 
     /** AdGuard Home calls this "protection". */

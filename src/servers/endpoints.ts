@@ -23,6 +23,8 @@ export const serverEndpoints = {
     addDomain: piholeApi.endpoints.addDomain,
     deleteDomain: piholeApi.endpoints.deleteDomain,
     testConnection: piholeApi.endpoints.testConnection,
+    getDeviceQueries: piholeApi.endpoints.getDeviceQueries,
+    getLogSettings: piholeApi.endpoints.getLogSettings,
   },
   adguard: {
     getSummary: adguardApi.endpoints.getSummary,
@@ -36,5 +38,7 @@ export const serverEndpoints = {
     addDomain: adguardApi.endpoints.addDomain,
     deleteDomain: adguardApi.endpoints.deleteDomain,
     testConnection: adguardApi.endpoints.testConnection,
+    getDeviceQueries: adguardApi.endpoints.getDeviceQueries,
+    getLogSettings: adguardApi.endpoints.getLogSettings,
   },
 } satisfies Record<ServerType, Record<SharedEndpointName, unknown>>;
